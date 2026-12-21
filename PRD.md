@@ -3,7 +3,7 @@
 **Versi:** 0.1 (Draft) — implementasi: v0.2.0
 **Pemilik Produk:** Novian
 **Tanggal:** 28 Agustus 2026
-**Status:** Fase 1 (MVP) & Fase 2 selesai, Fase 3 sebagian (docker-compose inspect + report JSON/Markdown). Rilis terakhir: v0.4.0 (binary Linux/macOS amd64/arm64 via GitHub Releases). Belum: `envman push`/`pull` dan notifikasi Telegram.
+**Status:** Fase 1 (MVP) & Fase 2 selesai, Fase 3 sebagian (docker-compose inspect + report JSON/Markdown). Rilis terakhir: v0.4.1 (binary Linux/macOS amd64/arm64 via GitHub Releases). Belum: `envman push`/`pull` dan notifikasi Telegram.
 
 ---
 
