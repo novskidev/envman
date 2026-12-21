@@ -30,7 +30,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable
+          check-latest: true
       - name: Build
         run: go build -trimpath -ldflags "-s -w" -o envman-${{ matrix.os }}-${{ matrix.arch }} .
       - uses: actions/upload-artifact@v4
