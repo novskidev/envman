@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -83,6 +84,12 @@ func (c *Config) Validate(f *EnvFile) []ValidationIssue {
 			}
 		}
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Key != out[j].Key {
+			return out[i].Key < out[j].Key
+		}
+		return out[i].Field < out[j].Field
+	})
 	return out
 }
 
@@ -124,30 +131,56 @@ func isBool(v string) bool {
 	return false
 }
 
+var (
+	reRequired    = regexp.MustCompile(`(?i)\brequired\b`)
+	reNotRequired = regexp.MustCompile(`(?i)\b(not|optional)\b`)
+)
+
+// isRequiredMarker reports whether comment text marks a variable required:
+// "required", "REQUIRED: db url" — but not "not required" / "optional".
+func isRequiredMarker(comment string) bool {
+	return reRequired.MatchString(comment) && !reNotRequired.MatchString(comment)
+}
+
 // requiredFromComments mines "# required" comments in a .env.example file.
+// The marker may be inline (KEY=value # required) or on a comment line
+// above the variable; consecutive comment lines between the marker and the
+// variable are allowed, a blank line ends the block.
 func requiredFromComments(content string) map[string]bool {
 	required := map[string]bool{}
 	lines := strings.Split(content, "\n")
-	// comment can precede or follow the variable line
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		marked := strings.Contains(strings.ToLower(trimmed), "required")
-		if !marked {
+		if trimmed == "" {
 			continue
 		}
-		// inline comment (KEY=... # required): flag own key, no lookahead
-		if strings.Contains(trimmed, "=") {
-			if key := keyOfLine(trimmed); key != "" {
+		if !strings.HasPrefix(trimmed, "#") {
+			// variable line: only its inline comment counts, never the value
+			key := keyOfLine(trimmed)
+			if key == "" {
+				continue
+			}
+			_, comment := splitValue(trimmed[strings.Index(trimmed, "=")+1:])
+			if isRequiredMarker(comment) {
 				required[key] = true
 			}
 			continue
 		}
-		// comment before: KEY=... on next line
-		if i+1 < len(lines) {
-			key := keyOfLine(lines[i+1])
-			if key != "" {
+		if !isRequiredMarker(strings.TrimPrefix(trimmed, "#")) {
+			continue
+		}
+		for j := i + 1; j < len(lines); j++ {
+			next := strings.TrimSpace(lines[j])
+			if next == "" {
+				break
+			}
+			if strings.HasPrefix(next, "#") {
+				continue
+			}
+			if key := keyOfLine(next); key != "" {
 				required[key] = true
 			}
+			break
 		}
 	}
 	return required

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -30,6 +31,26 @@ func (s Status) String() string {
 		return "EXTRA"
 	}
 	return "?"
+}
+
+// MarshalJSON encodes a Status as its name ("MISSING"), not its number.
+func (s Status) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.String())
+}
+
+// UnmarshalJSON accepts the name form written by MarshalJSON.
+func (s *Status) UnmarshalJSON(b []byte) error {
+	var name string
+	if err := json.Unmarshal(b, &name); err != nil {
+		return err
+	}
+	for _, c := range []Status{StatusOK, StatusMissing, StatusEmpty, StatusExtra} {
+		if c.String() == name {
+			*s = c
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown status %q", name)
 }
 
 // Issue is one variable's verdict when comparing reference vs actual.

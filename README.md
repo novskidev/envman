@@ -35,7 +35,7 @@ over SSH. Targeted at self-hosters without an enterprise secret manager.
 curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh
 ```
 
-or build from source (Go >= 1.21):
+or build from source (Go >= 1.26):
 
 ```sh
 go build -o envman .

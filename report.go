@@ -9,19 +9,25 @@ import (
 
 // Report is a machine-readable check result.
 type Report struct {
-	Ref      string  `json:"ref"`
-	Actual   string  `json:"actual"`
-	OK       int     `json:"ok"`
-	Missing  int     `json:"missing"`
-	Empty    int     `json:"empty"`
-	Extra    int     `json:"extra"`
-	ExitCode int     `json:"exit_code"`
-	Issues   []Issue `json:"issues"`
+	Ref     string `json:"ref"`
+	Actual  string `json:"actual"`
+	OK      int    `json:"ok"`
+	Missing int    `json:"missing"`
+	Empty   int    `json:"empty"`
+	Extra   int    `json:"extra"`
+	// AllowExtra: EXTRA variables are reported but don't fail the check.
+	AllowExtra bool    `json:"allow_extra"`
+	ExitCode   int     `json:"exit_code"`
+	Issues     []Issue `json:"issues"`
 }
 
-// buildReport converts diff issues + counts into a Report.
-func buildReport(ref, actual *EnvFile, issues []Issue) Report {
-	r := Report{Ref: ref.Name, Actual: actual.Name, Issues: issues}
+// buildReport converts diff issues + counts into a Report. Counts always
+// reflect every issue; allowExtra only changes the exit code.
+func buildReport(ref, actual *EnvFile, issues []Issue, allowExtra bool) Report {
+	if issues == nil {
+		issues = []Issue{}
+	}
+	r := Report{Ref: ref.Name, Actual: actual.Name, Issues: issues, AllowExtra: allowExtra}
 	ok := 0
 	for _, k := range ref.Order {
 		if v, exists := actual.Vars[k]; exists && strings.TrimSpace(v) != "" {
@@ -40,7 +46,7 @@ func buildReport(ref, actual *EnvFile, issues []Issue) Report {
 	}
 	r.OK = ok
 	r.ExitCode = 1
-	if r.Missing == 0 && r.Empty == 0 && r.Extra == 0 {
+	if r.Missing == 0 && r.Empty == 0 && (r.Extra == 0 || allowExtra) {
 		r.ExitCode = 0
 	}
 	return r
@@ -60,7 +66,11 @@ func (r Report) WriteMarkdown(w io.Writer) {
 	fmt.Fprintf(w, "| :white_check_mark: OK | %d |\n", r.OK)
 	fmt.Fprintf(w, "| :x: MISSING | %d |\n", r.Missing)
 	fmt.Fprintf(w, "| :warning: EMPTY | %d |\n", r.Empty)
-	fmt.Fprintf(w, "| :grey_exclamation: EXTRA | %d |\n", r.Extra)
+	extra := ""
+	if r.AllowExtra {
+		extra = " (allowed)"
+	}
+	fmt.Fprintf(w, "| :grey_exclamation: EXTRA%s | %d |\n", extra, r.Extra)
 	if len(r.Issues) > 0 {
 		fmt.Fprintf(w, "\n**Issues:**\n\n")
 		for _, iss := range r.Issues {

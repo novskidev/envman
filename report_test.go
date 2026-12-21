@@ -11,7 +11,7 @@ func TestBuildReport(t *testing.T) {
 	act := ParseEnv("A=1\nC=3\n")
 	issues := Diff(ref, act) // B missing, C extra
 
-	r := buildReport(ref, act, issues)
+	r := buildReport(ref, act, issues, false)
 	if r.Missing != 1 || r.Extra != 1 || r.Empty != 0 || r.OK != 1 {
 		t.Fatalf("counts wrong: %+v", r)
 	}
@@ -35,7 +35,7 @@ func TestBuildReport(t *testing.T) {
 	}
 
 	// clean report exits 0
-	ok := buildReport(ref, ref, nil)
+	ok := buildReport(ref, ref, nil, false)
 	if ok.ExitCode != 0 {
 		t.Fatalf("clean exit = %d, want 0", ok.ExitCode)
 	}

@@ -87,21 +87,13 @@ func cmdCheck(args []string) int {
 	}
 	switch {
 	case *flJSON:
-		r := buildReport(ref, act, issues)
-		if *flAllowExtra {
-			r.Extra = 0
-			if r.Missing == 0 && r.Empty == 0 {
-				r.ExitCode = 0
-			} else {
-				r.ExitCode = 1
-			}
-		}
+		r := buildReport(ref, act, issues, *flAllowExtra)
 		if err := r.WriteJSON(os.Stdout); err != nil {
 			fmt.Fprintf(os.Stderr, "envman: report: %v\n", err)
 			return 2
 		}
 	case *flMarkdown:
-		r := buildReport(ref, act, issues)
+		r := buildReport(ref, act, issues, *flAllowExtra)
 		r.WriteMarkdown(os.Stdout)
 	default:
 		RenderIssues(os.Stdout, ref, act, issues, *flCI)
@@ -188,20 +180,20 @@ func cmdValidate(args []string) int {
 		fmt.Fprintf(os.Stderr, "envman: %v\n", err)
 		return 2
 	}
-	var issues []ValidationIssue
-	issues = append(issues, cfg.Validate(f)...)
-	// mine # required from .env.example and check those too
-	if _, err := LoadEnv(*flExample, *flExample); err == nil {
-		if content, err2 := os.ReadFile(*flExample); err2 == nil {
-			for key := range requiredFromComments(string(content)) {
-				if _, ok := cfg.Rules[key]; ok {
-					continue // already rule-defined
-				}
-				cfg.Rules[key] = Rule{Required: true}
+	// "# required" comments in the example file add rules not already in
+	// .envman.yaml; then every rule is checked exactly once.
+	if content, err := os.ReadFile(*flExample); err == nil {
+		for key := range requiredFromComments(string(content)) {
+			if _, ok := cfg.Rules[key]; ok {
+				continue // rule-defined takes precedence
 			}
-			issues = append(issues, cfg.Validate(f)...)
+			cfg.Rules[key] = Rule{Required: true}
 		}
+	} else if !os.IsNotExist(err) {
+		fmt.Fprintf(os.Stderr, "envman: %v\n", err)
+		return 2
 	}
+	issues := cfg.Validate(f)
 	renderValidation(os.Stdout, issues)
 	if len(issues) > 0 {
 		return 1

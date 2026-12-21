@@ -21,31 +21,75 @@ var secretPatterns = []struct {
 	{"Generic long base64 token", regexp.MustCompile(`[A-Za-z0-9+/]{40,}={0,2}`)},
 }
 
-// keyLooksSecret: name-based heuristic (KEY/SECRET/TOKEN/PASSWORD +
-// not EXAMPLE/PLACEHOLDER/DUMMY/YOUR_/XXX). TOKEN must be a whole word
-// (so MAX_TOKENS_PER_REQUEST is not flagged as a secret).
+// keyLooksSecret is a name-based heuristic. The key is split into
+// underscore-separated words: SECRET/PASSWORD/PASSWD/PWD anywhere, or
+// KEY/TOKEN/APIKEY as the last word (API_KEY, GITHUB_TOKEN). Whole words only,
+// so MAX_TOKENS_PER_REQUEST, TOKEN_BUCKET_SIZE, KEYBOARD_LAYOUT and
+// AWS_ACCESS_KEY_ID are not flagged.
 func keyLooksSecret(key string) bool {
-	up := strings.ToUpper(key)
-	marker := strings.Contains(up, "KEY") || strings.Contains(up, "SECRET") ||
-		strings.Contains(up, "PASSWORD") || strings.Contains(up, "PASSWD") ||
-		strings.Contains(up, "PRIVATE_KEY") || strings.Contains(up, "ACCESS_KEY") ||
-		wholeWord(up, "TOKEN")
-	if !marker {
+	words := strings.FieldsFunc(strings.ToUpper(key), func(r rune) bool {
+		return r == '_' || r == '-' || r == '.'
+	})
+	if len(words) == 0 {
 		return false
 	}
-	placeholder := strings.Contains(up, "EXAMPLE") || strings.Contains(up, "PLACEHOLDER") ||
-		strings.Contains(up, "DUMMY") || strings.Contains(up, "YOUR_") ||
-		strings.Contains(up, "_XXX") || strings.Contains(up, "SAMPLE") ||
-		strings.Contains(up, "CHANGE_ME") || strings.Contains(up, "<") &&
-			strings.Contains(up, ">")
-	return marker && !placeholder
+	for _, w := range words {
+		switch w {
+		case "SECRET", "PASSWORD", "PASSWD", "PWD":
+			return true
+		}
+	}
+	switch words[len(words)-1] {
+	case "KEY", "TOKEN", "APIKEY":
+		return true
+	}
+	return false
 }
 
-// wholeWord reports whether the string contains word as a standalone word
-// (surrounded by non-identifier characters).
-func wholeWord(s, word string) bool {
-	re := regexp.MustCompile(`(?i)(^|[^A-Z0-9_])` + word + `([^A-Z0-9_]|$)`)
-	return re.MatchString(s)
+// placeholderWords mark a value as a placeholder, not a real secret.
+var placeholderWords = []string{
+	"your", "example", "placeholder", "dummy", "sample", "changeme",
+	"change_me", "change-me", "replace", "todo", "fixme", "redacted",
+}
+
+// valueLooksPlaceholder reports whether a value is obviously not a real
+// secret: <angle>, ${REF}, xxx / *** / 000, or contains a placeholder word.
+func valueLooksPlaceholder(val string) bool {
+	v := strings.ToLower(strings.TrimSpace(val))
+	if v == "" {
+		return true
+	}
+	if strings.HasPrefix(v, "<") && strings.HasSuffix(v, ">") {
+		return true
+	}
+	if strings.HasPrefix(v, "${") || strings.HasPrefix(v, "{{") {
+		return true
+	}
+	if strings.Count(v, v[:1]) == len(v) { // xxx, ***, 000
+		return true
+	}
+	for _, w := range placeholderWords {
+		if strings.Contains(v, w) {
+			return true
+		}
+	}
+	switch v {
+	case "secret", "password", "pass", "token", "key", "test", "none", "null", "changeit":
+		return true
+	}
+	return false
+}
+
+// redact hides most of a value so findings never print a full secret.
+func redact(val string) string {
+	switch {
+	case len(val) > 12:
+		return val[:6] + "…" + val[len(val)-4:]
+	case len(val) > 4:
+		return val[:2] + "…"
+	default:
+		return "…"
+	}
 }
 
 // SecretFinding is one suspected real secret in a file.
@@ -64,19 +108,18 @@ func ScanSecrets(f *EnvFile) []SecretFinding {
 		if val == "" {
 			continue
 		}
-		redacted := val
-		if len(redacted) > 12 {
-			redacted = redacted[:6] + "…" + redacted[len(redacted)-4:]
-		}
-		if keyLooksSecret(key) {
-			out = append(out, SecretFinding{key, redacted, "key-name heuristic"})
-			continue
-		}
+		redacted := redact(val)
+		// high-confidence value shapes first, regardless of key name
+		matched := false
 		for _, p := range secretPatterns {
 			if p.re.MatchString(val) {
 				out = append(out, SecretFinding{key, redacted, p.name})
+				matched = true
 				break
 			}
+		}
+		if !matched && keyLooksSecret(key) && !valueLooksPlaceholder(val) {
+			out = append(out, SecretFinding{key, redacted, "key-name heuristic"})
 		}
 	}
 	return out
