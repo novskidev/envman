@@ -1,0 +1,5 @@
+$ envman version
+--- exit: 0
+--- stdout:
+envman $VERSION
+--- stderr:

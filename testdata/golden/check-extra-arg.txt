@@ -1,0 +1,5 @@
+$ envman check stray
+--- exit: 2
+--- stdout:
+--- stderr:
+envman check: unexpected argument "stray"

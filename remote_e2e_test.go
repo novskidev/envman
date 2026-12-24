@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -19,6 +20,13 @@ import (
 // startSSHServer runs a minimal SSH server on 127.0.0.1 that accepts one
 // client key and answers `exec` requests from files (command -> output).
 func startSSHServer(t *testing.T, clientKey ssh.PublicKey, files map[string]string) (port int, hostKey ssh.PublicKey) {
+	return startSSHServerOn(t, "127.0.0.1:0", "", clientKey, files)
+}
+
+// startSSHServerOn is startSSHServer on a given listen address. If user is
+// set, only that login name is accepted. The server also forwards
+// direct-tcpip channels, so it can act as a ProxyJump host.
+func startSSHServerOn(t *testing.T, listen, user string, clientKey ssh.PublicKey, files map[string]string) (port int, hostKey ssh.PublicKey) {
 	t.Helper()
 	_, hostPriv, _ := ed25519.GenerateKey(rand.Reader)
 	hostSigner, err := ssh.NewSignerFromKey(hostPriv)
@@ -26,7 +34,10 @@ func startSSHServer(t *testing.T, clientKey ssh.PublicKey, files map[string]stri
 		t.Fatal(err)
 	}
 	cfg := &ssh.ServerConfig{
-		PublicKeyCallback: func(_ ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
+		PublicKeyCallback: func(md ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
+			if user != "" && md.User() != user {
+				return nil, os.ErrPermission
+			}
 			if string(k.Marshal()) == string(clientKey.Marshal()) {
 				return nil, nil
 			}
@@ -34,9 +45,9 @@ func startSSHServer(t *testing.T, clientKey ssh.PublicKey, files map[string]stri
 		},
 	}
 	cfg.AddHostKey(hostSigner)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", listen)
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("can't listen on %s: %v", listen, err)
 	}
 	t.Cleanup(func() { ln.Close() })
 	go func() {
@@ -58,6 +69,10 @@ func serveSSH(c net.Conn, cfg *ssh.ServerConfig, files map[string]string) {
 	}
 	go ssh.DiscardRequests(reqs)
 	for nc := range chans {
+		if nc.ChannelType() == "direct-tcpip" {
+			go forward(nc)
+			continue
+		}
 		ch, chReqs, err := nc.Accept()
 		if err != nil {
 			continue
@@ -84,6 +99,35 @@ func serveSSH(c net.Conn, cfg *ssh.ServerConfig, files map[string]string) {
 			}
 		}()
 	}
+}
+
+// forward serves a direct-tcpip channel (what ProxyJump uses).
+func forward(nc ssh.NewChannel) {
+	var p struct {
+		Host     string
+		Port     uint32
+		OrigHost string
+		OrigPort uint32
+	}
+	if err := ssh.Unmarshal(nc.ExtraData(), &p); err != nil {
+		nc.Reject(ssh.ConnectionFailed, "bad payload")
+		return
+	}
+	dst, err := net.Dial("tcp", net.JoinHostPort(p.Host, strconv.Itoa(int(p.Port))))
+	if err != nil {
+		nc.Reject(ssh.ConnectionFailed, err.Error())
+		return
+	}
+	ch, reqs, err := nc.Accept()
+	if err != nil {
+		dst.Close()
+		return
+	}
+	go ssh.DiscardRequests(reqs)
+	go func() { io.Copy(ch, dst); ch.CloseWrite() }()
+	io.Copy(dst, ch)
+	dst.Close()
+	ch.Close()
 }
 
 // sshHome makes a fake $HOME with a client key, and returns the client's public key.

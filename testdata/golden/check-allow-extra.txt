@@ -1,0 +1,8 @@
+$ envman check --ci --allow-extra --env .env.staging
+--- exit: 1
+--- stdout:
+MISSING: LOG_LEVEL
+MISSING: STRIPE_KEY
+EMPTY:   JWT_SECRET
+OK: 3  MISSING: 2  EMPTY: 1  EXTRA: 0
+--- stderr:

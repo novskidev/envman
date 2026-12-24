@@ -34,7 +34,7 @@ It's built for developers and small teams who self-host on a VPS and don't run V
 - [Exit codes](#exit-codes)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
-- [Roadmap](#roadmap) · [Development](#development) · [Contributing](#contributing) · [License](#license)
+- [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Development](#development) · [Contributing](#contributing) · [License](#license)
 
 ## Why envman
 
@@ -51,30 +51,32 @@ Most failed deploys caused by env vars look like this:
 | | Feature | Command |
 |---|---|---|
 | 🔍 | **Diff** `.env.example` against `.env`: missing, empty and extra variables | `envman check` |
-| 🌐 | **Remote check over SSH:** compare against the `.env` on your server (read-only) | `envman check --remote user@host:/path/.env` |
-| 📊 | **Multi-environment matrix:** local, staging and production side by side | `envman compare` |
-| 🔐 | **Secret leak scanner:** real keys and tokens in files that should hold placeholders | `envman scan` |
+| 🌐 | **Remote check over SSH:** compare against the `.env` on your server (read-only); honours `~/.ssh/config`, ProxyJump, IPv6 | `envman check --remote myvps:/srv/app/.env` |
+| 📊 | **Multi-environment matrix:** local, staging and production side by side, local files or servers | `envman compare` |
+| 🔐 | **Secret leak scanner:** real keys in files that should hold placeholders, and `.env` files committed to git | `envman scan` |
 | ✅ | **Validation:** types (`url`, `port`, `boolean`…), regex patterns, required variables | `envman validate` |
-| 🐳 | **docker-compose aware:** lists the env vars each service declares | `envman compose` |
+| 🐳 | **docker-compose aware:** every `${VAR}` and passthrough variable is set and documented | `envman compose --check` |
 | 🧾 | **Reports:** JSON for tooling, Markdown for PR comments and chat | `envman check --json` / `--markdown` |
-| 🚦 | **CI/CD gate:** a meaningful exit code, minimal output | `envman check --ci` |
+| 🚦 | **CI/CD gate:** a meaningful exit code, minimal output, GitHub Actions annotations | `envman check --ci` |
 | 🖥️ | **Interactive dashboard:** every check in tabs, live reload, fix hints | `envman tui` |
 
 Plus:
 - A single static binary with no runtime dependencies.
-- Linux and macOS (amd64 and arm64).
+- Linux, macOS and Windows (amd64 and arm64).
+- Release binaries come with SHA-256 checksums and signed build provenance.
 - SSH host-key verification is on by default.
 
 ## Install
 
-### Install script (Linux and macOS)
+### Install script (Linux, macOS, Git Bash on Windows)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh
 ```
 
 The script picks the right binary for your OS and CPU from the
-[latest release](https://github.com/novskidev/envman/releases/latest). It installs to `/usr/local/bin`,
+[latest release](https://github.com/novskidev/envman/releases/latest), **checks its SHA-256 against the
+release's `checksums.txt`**, and refuses to install on a mismatch. It installs to `/usr/local/bin`,
 or to `~/.local/bin` if that directory isn't writable.
 
 <details>
@@ -82,18 +84,27 @@ or to `~/.local/bin` if that directory isn't writable.
 
 ```sh
 # a specific version
-curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh -s -- 0.5.0
+curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh -s -- 0.6.0
 
-# a custom directory (it must exist and be writable, otherwise ~/.local/bin is used)
-mkdir -p "$HOME/bin"
+# a custom directory (created if needed)
 curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | ENVMAN_INSTALL_DIR="$HOME/bin" sh
 ```
 
 </details>
 
+### Homebrew (macOS and Linux)
+
+```sh
+brew tap novskidev/envman https://github.com/novskidev/envman
+brew install novskidev/envman/envman
+```
+
+The formula installs the prebuilt release binary and is updated automatically on every release.
+If your Homebrew asks you to trust the tap first, run `brew trust novskidev/envman`.
+
 ### With Go
 
-Requires Go 1.26 or newer. This also works on Windows.
+Requires Go 1.26 or newer.
 
 ```sh
 go install github.com/novskidev/envman@latest
@@ -102,11 +113,20 @@ go install github.com/novskidev/envman@latest
 ### Manual download
 
 Download the binary for your platform from the [Releases page](https://github.com/novskidev/envman/releases).
-The files are named `envman-linux-amd64`, `envman-linux-arm64`, `envman-darwin-amd64` and `envman-darwin-arm64`.
+The files are named `envman-<os>-<arch>`: `linux`, `darwin` or `windows` (`.exe`), and `amd64` or `arm64`.
 Then:
 
 ```sh
+sha256sum -c checksums.txt --ignore-missing    # or: shasum -a 256 -c checksums.txt --ignore-missing
 chmod +x envman-darwin-arm64 && sudo mv envman-darwin-arm64 /usr/local/bin/envman
+```
+
+On Windows, rename `envman-windows-amd64.exe` to `envman.exe` and put it in a folder on your `PATH`.
+
+To check that a binary was built by this repository's release workflow:
+
+```sh
+gh attestation verify envman-linux-amd64 --repo novskidev/envman
 ```
 
 ### From source
@@ -119,7 +139,7 @@ go build -o envman .
 Check that it works:
 
 ```sh
-envman version   # envman 0.5.0
+envman version   # envman 0.6.0
 ```
 
 ## Quick start
@@ -177,10 +197,30 @@ OK: 3  MISSING: 2  EMPTY: 1  EXTRA: 1
 ```sh
 envman check --remote deploy@vps.example.com:/srv/app/.env
 envman check --remote deploy@vps.example.com:2222:/srv/app/.env   # custom SSH port
+envman check --remote myvps:/srv/app/.env                         # a Host alias from ~/.ssh/config
+envman check --remote deploy@[2001:db8::1]:/srv/app/.env          # IPv6
 ```
 
 envman connects with your SSH key, runs a single `cat` on the remote path, and compares the result
 against your local `.env.example`. Nothing is written on the server. See [Security](#security) for details.
+
+**`~/.ssh/config` works like it does for `ssh`.** If `ssh myvps` works, so does `myvps:/path`:
+
+```sshconfig
+Host myvps
+    HostName 203.0.113.10
+    User deploy
+    Port 2222
+    IdentityFile ~/.ssh/deploy_key
+
+Host private-app
+    HostName 10.0.0.5
+    ProxyJump bastion          # reach servers behind a bastion host, multi-hop too
+```
+
+Supported: `Host` patterns (`*`, `?`, `!`), `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump` and `Include`.
+`user@` and `:port` in the target override the config. `Match` blocks are skipped, and host-key
+checking stays on whatever `StrictHostKeyChecking` says.
 
 ### `envman compare`: matrix across environments
 
@@ -196,6 +236,22 @@ REDIS_URL      OK     OK            MISSING
 ```
 
 It takes two or more files and exits with 1 if any cell is `MISSING` or `EMPTY`.
+
+Any argument can be a server instead of a local file. Remote files are fetched in parallel:
+
+```console
+$ envman compare .env staging:/srv/app/.env prod:/srv/app/.env
+Variable       .env   staging:.env  prod:.env
+DATABASE_URL   OK     OK            OK
+DEBUG_TOOLBAR  OK     MISSING       MISSING
+JWT_SECRET     EMPTY  EMPTY         OK
+PORT           OK     OK            OK
+REDIS_URL      OK     OK            MISSING
+5 problem(s) detected
+```
+
+A remote needs `user@` or an absolute path after the colon, and an existing local file always wins.
+`--timeout` and `--insecure-ssh` work as for `check`.
 
 ### `envman scan`: find real secrets in example files
 
@@ -215,6 +271,21 @@ Found 3 possible real secret(s) in .env.example (should be placeholders):
 - **Ignores placeholders:** `your-api-key-here`, `<secret>`, `${VAR}`, `changeme`, `xxx` and similar.
   `MAX_TOKENS=4096` is not flagged either.
 - **Never prints a full value:** findings are shortened (`AKIAIO…MPLE`).
+
+**It also checks git.** Real env files in the current directory (`.env`, `.env.local`, `.env.production` …)
+should never be committed:
+
+```console
+$ envman scan
+OK: no secret-looking values in .env.example
+COMMITTED: .env is tracked by git, so its secrets are in the repository history.
+           Fix: git rm --cached .env && echo .env >> .gitignore, then rotate its secrets.
+WARNING:   .env.production is not in .gitignore, so it could be committed by accident.
+```
+
+A committed env file fails the scan; a missing `.gitignore` entry is only a warning. Template files
+(`.env.example`, `.sample`, `.template`, `.dist`) are skipped. Outside a git repository nothing is checked,
+and `--no-git` turns the check off.
 
 The default file is `.env.example`. It exits with 1 if anything is found, so you can use it as a pre-commit hook.
 
@@ -255,6 +326,28 @@ compose: docker-compose.yml
 ```
 
 It reads both the map form (`KEY: value`) and the list form (`- KEY=value`). Use `--file` for another path.
+
+**`--check`** goes further. It finds every variable the compose file needs from the environment and checks
+that it is set in `.env` (which Docker Compose reads) and documented in `.env.example`:
+
+```console
+$ envman compose --check
+compose: docker-compose.yml
+  web                      4 env var(s): DATABASE_URL, LOG_LEVEL, PORT, SENTRY_DSN
+  worker                   2 env var(s): QUEUE, REDIS_URL
+
+MISSING:      SENTRY_DSN  (not set in .env; used in web: environment.SENTRY_DSN)
+MISSING:      TAG  (not set in .env; used in cache: image)
+UNDOCUMENTED: SENTRY_DSN  (not in .env.example; used in web: environment.SENTRY_DSN)
+UNDOCUMENTED: TAG  (not in .env.example; used in cache: image)
+```
+
+- **Needed:** passthrough variables (`KEY:` with no value, `- KEY`), and `${KEY}`, `$KEY` or `${KEY:?msg}`
+  anywhere in the file, including `image:` and `ports:`.
+- **Optional:** `${KEY:-default}` has a fallback, so it is never missing and doesn't need documenting.
+  `$$` is a literal dollar sign.
+- It exits with 1 on any finding. `--allow-undocumented` only fails on MISSING and EMPTY.
+- Flags: `--env` (default `.env`), `--example` (default `.env.example`; skipped if it doesn't exist).
 
 ### Reports (JSON / Markdown)
 
@@ -372,11 +465,21 @@ and the host in `known_hosts`:
 ssh-keyscan -H vps.example.com >> ~/.ssh/known_hosts
 ```
 
+**Annotations:** inside GitHub Actions, envman also prints workflow commands, so each problem shows up
+on the run summary and on the pull request:
+
+```text
+::error file=.env.example,title=envman check::MISSING STRIPE_KEY (in deploy@vps:/srv/app/.env vs .env.example)
+```
+
+JSON and Markdown output never contain them. Set `ENVMAN_NO_ANNOTATIONS=1` to turn them off.
+
 More gates:
 
 ```sh
-envman scan                 # fail if a real secret is in .env.example
+envman scan                 # fail if a real secret is in .env.example, or .env is committed
 envman validate             # fail on wrong types / missing required vars
+envman compose --check      # fail if docker-compose.yml needs a variable .env doesn't set
 envman check --json > envman-report.json   # keep a machine-readable artifact
 ```
 
@@ -443,12 +546,18 @@ Rules in `.envman.yaml` take precedence over `# required` comments for the same 
 ## Security
 
 - **Read-only on servers:** `--remote` only runs `cat <path>` (shell-quoted). envman never writes, syncs or deletes remote files.
-- **Host keys are verified by default** against `~/.ssh/known_hosts`. Unknown hosts are rejected with the
-  `ssh-keyscan` command that fixes it. `--insecure-ssh` turns this off; only use it if you understand the risk.
-- **SSH authentication:** envman uses `~/.ssh/id_ed25519`, `id_rsa`, `id_ecdsa` and `id_dsa`, then ssh-agent
-  (`SSH_AUTH_SOCK`). Passphrase-protected keys work through ssh-agent.
+- **Host keys are verified by default** against `~/.ssh/known_hosts`, for jump hosts too. Unknown hosts are
+  rejected with the `ssh-keyscan` command that fixes it. A host whose key has **changed** gets a warning
+  and is never suggested for `ssh-keyscan`. `--insecure-ssh` turns verification off; only use it if you
+  understand the risk.
+- **SSH authentication:** envman uses `IdentityFile` keys from `~/.ssh/config`, then `~/.ssh/id_ed25519`,
+  `id_rsa`, `id_ecdsa` and `id_dsa`, then ssh-agent (`SSH_AUTH_SOCK`). Passphrase-protected keys work
+  through ssh-agent.
+- **Verified installs:** `install.sh` checks the binary's SHA-256 against the release's `checksums.txt`, and
+  every release binary has a build provenance attestation (`gh attestation verify`).
 - **No full secrets in output:** `scan` shortens every value it prints, and the TUI masks secret-looking values until you press `v`.
-- **No telemetry:** envman makes no network calls except the SSH connection you ask for.
+- **No telemetry:** envman makes no network calls except the SSH connections you ask for. `scan` runs the
+  local `git` binary to check `.gitignore`.
 - **Dependencies** are scanned with `govulncheck` on every CI run.
 
 ## Troubleshooting
@@ -456,7 +565,7 @@ Rules in `.envman.yaml` take precedence over `# required` comments for the same 
 <details>
 <summary><code>knownhosts: key is unknown</code></summary>
 
-The server isn't in your `known_hosts` yet. Check its fingerprint, then add it:
+The server isn't in your `known_hosts` yet. Check its fingerprint, then add it (use `-p PORT` for a non-standard port):
 
 ```sh
 ssh-keyscan -H your-vps >> ~/.ssh/known_hosts
@@ -465,10 +574,20 @@ ssh-keyscan -H your-vps >> ~/.ssh/known_hosts
 </details>
 
 <details>
+<summary><code>WARNING: host key for … has CHANGED</code></summary>
+
+The server presented a different key than the one in `known_hosts`. This happens when a server is reinstalled,
+but it can also mean someone is intercepting the connection. Confirm the new fingerprint with whoever runs
+the server, then remove the old entry with the `ssh-keygen -R` command from the message and connect again.
+
+</details>
+
+<details>
 <summary><code>no SSH auth method available</code> or <code>unable to authenticate</code></summary>
 
-envman didn't find a usable key. If your key has a passphrase, load it into the agent with `ssh-add ~/.ssh/id_ed25519`.
-Also make sure that `ssh user@host cat /path/.env` works with the same user.
+envman didn't find a usable key. If your key has a passphrase, load it into the agent with `ssh-add ~/.ssh/id_ed25519`
+(the error names the locked keys). Also make sure that `ssh user@host cat /path/.env` works with the same user,
+and that `IdentityFile` in `~/.ssh/config` points at the right key.
 
 </details>
 
@@ -488,9 +607,11 @@ Copying uses OSC 52, which is supported by iTerm2, kitty, WezTerm, Ghostty, Wind
 </details>
 
 <details>
-<summary>Windows</summary>
+<summary><code>checksum mismatch</code> or <code>checksums.txt is missing</code> from install.sh</summary>
 
-There are no prebuilt Windows binaries yet. `go install github.com/novskidev/envman@latest` works.
+The download didn't match the published checksum, so nothing was installed. Try again; if it keeps
+happening, [open an issue](https://github.com/novskidev/envman/issues). Releases before 0.6.0 have no
+checksums and install with a warning when you pin them (`sh -s -- 0.5.0`).
 
 </details>
 
@@ -502,7 +623,9 @@ There are no prebuilt Windows binaries yet. `go install github.com/novskidev/env
 - [x] Interactive TUI dashboard
 - [ ] `envman push` / `envman pull`: sync variables to a server, with explicit confirmation
 - [ ] Telegram notifications for reports
-- [ ] Prebuilt Windows binaries, Homebrew tap
+- [x] `~/.ssh/config`, ProxyJump and IPv6 for remote checks
+- [x] `compose --check`, git checks in `scan`, remote `compare`, GitHub Actions annotations
+- [x] Windows binaries, Homebrew tap, checksums and build provenance
 
 envman checks and syncs. It is not a secret store and doesn't replace Vault or Doppler.
 The full product spec is in [PRD.md](PRD.md) (in Indonesian).
@@ -510,7 +633,9 @@ The full product spec is in [PRD.md](PRD.md) (in Indonesian).
 ## Development
 
 ```sh
-go test ./...                                # unit, TUI, SSH end-to-end tests
+go test ./...                                # unit, TUI, golden CLI and SSH end-to-end tests
+go test -run TestGolden -update .            # after an intentional CLI output change
+ENVMAN_BIN=./envman go test -run TestGoldenBinary .   # golden tests against a built binary
 go test -race ./...
 go vet ./...
 go test -fuzz=FuzzParseEnv -fuzztime=30s .   # fuzz targets: FuzzParseEnv, FuzzSplitValue,
@@ -523,7 +648,7 @@ go build -o envman .
 1. Fork the repo and create a branch.
 2. Keep it boring and stdlib-first. Add a dependency only when it clearly earns its place.
 3. Every behavior change ships with a test.
-4. Open a PR against `main`. CI (build, test, vet, govulncheck) must pass.
+4. Open a PR against `main`. CI (gofmt, build, vet, race tests, staticcheck, govulncheck) must pass.
 
 Bug reports and feature ideas are welcome in [Issues](https://github.com/novskidev/envman/issues).
 

@@ -1,0 +1,5 @@
+$ envman scan
+--- exit: 0
+--- stdout:
+OK: no secret-looking values in .env.example
+--- stderr:

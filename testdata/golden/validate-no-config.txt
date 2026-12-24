@@ -1,0 +1,5 @@
+$ envman validate --config nope.yaml --env .env.ok
+--- exit: 0
+--- stdout:
+Validation: all rules satisfied ✓
+--- stderr:

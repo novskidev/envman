@@ -1,0 +1,5 @@
+$ envman validate --config bad.yaml
+--- exit: 2
+--- stdout:
+--- stderr:
+envman: parse bad.yaml: yaml: line 1: did not find expected ',' or ']'

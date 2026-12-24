@@ -1,0 +1,32 @@
+$ envman check --json
+--- exit: 1
+--- stdout:
+{
+  "ref": ".env.example",
+  "actual": ".env",
+  "ok": 3,
+  "missing": 2,
+  "empty": 1,
+  "extra": 1,
+  "allow_extra": false,
+  "exit_code": 1,
+  "issues": [
+    {
+      "key": "LOG_LEVEL",
+      "status": "MISSING"
+    },
+    {
+      "key": "STRIPE_KEY",
+      "status": "MISSING"
+    },
+    {
+      "key": "JWT_SECRET",
+      "status": "EMPTY"
+    },
+    {
+      "key": "DEBUG_TOOLBAR",
+      "status": "EXTRA"
+    }
+  ]
+}
+--- stderr:

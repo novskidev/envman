@@ -1,0 +1,9 @@
+$ envman compose --check --env .env.compose-ok --example .env.compose-ok
+--- exit: 0
+--- stdout:
+compose: docker-compose.yml
+  web                      4 env var(s): DATABASE_URL, LOG_LEVEL, PORT, SENTRY_DSN
+  worker                   2 env var(s): QUEUE, REDIS_URL
+
+OK: every variable the compose file needs is set in .env.compose-ok and documented in .env.compose-ok
+--- stderr:

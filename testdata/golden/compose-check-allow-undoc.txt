@@ -1,0 +1,10 @@
+$ envman compose --check --env .env.compose-ok --allow-undocumented
+--- exit: 0
+--- stdout:
+compose: docker-compose.yml
+  web                      4 env var(s): DATABASE_URL, LOG_LEVEL, PORT, SENTRY_DSN
+  worker                   2 env var(s): QUEUE, REDIS_URL
+
+UNDOCUMENTED: SENTRY_DSN  (not in .env.example; used in web: environment.SENTRY_DSN)
+UNDOCUMENTED: TAG  (not in .env.example; used in cache: image)
+--- stderr:

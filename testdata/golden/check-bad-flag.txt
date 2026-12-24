@@ -1,0 +1,24 @@
+$ envman check --bogus
+--- exit: 2
+--- stdout:
+--- stderr:
+flag provided but not defined: -bogus
+Usage of check:
+  -allow-extra
+    	EXTRA variables don't affect the exit code
+  -ci
+    	machine-readable output; exit code is the signal
+  -env string
+    	local env file (default ".env")
+  -example string
+    	reference file (default ".env.example")
+  -insecure-ssh
+    	skip known_hosts verification (NOT recommended)
+  -json
+    	emit machine-readable JSON report
+  -markdown
+    	emit Markdown report
+  -remote string
+    	compare against remote env: user@host:/path/.env (SSH)
+  -timeout duration
+    	SSH timeout (default 10s)

@@ -1,0 +1,5 @@
+$ envman check --remote deploy@127.0.0.1:1:/srv/.env --timeout 2s
+--- exit: 3
+--- stdout:
+--- stderr:
+envman: remote: no SSH auth method available (looked in ~/.ssh/id_* and ssh-agent)

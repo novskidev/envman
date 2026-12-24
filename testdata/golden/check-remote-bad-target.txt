@@ -1,0 +1,5 @@
+$ envman check --remote nonsense
+--- exit: 3
+--- stdout:
+--- stderr:
+envman: remote: target "nonsense": want user@host:/path/to/.env

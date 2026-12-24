@@ -1,0 +1,5 @@
+$ envman tui
+--- exit: 2
+--- stdout:
+--- stderr:
+envman tui: needs an interactive terminal (use check/compare/scan/validate in scripts)

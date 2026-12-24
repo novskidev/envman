@@ -1,0 +1,12 @@
+$ envman check
+--- exit: 1
+--- stdout:
+ref:     .env.example (6 vars)
+compare: .env (5 vars)
+
+MISSING: LOG_LEVEL
+MISSING: STRIPE_KEY
+EMPTY:   JWT_SECRET
+EXTRA:   DEBUG_TOOLBAR
+OK: 3  MISSING: 2  EMPTY: 1  EXTRA: 1
+--- stderr:

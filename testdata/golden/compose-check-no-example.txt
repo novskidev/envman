@@ -1,0 +1,10 @@
+$ envman compose --check --example nope
+--- exit: 1
+--- stdout:
+compose: docker-compose.yml
+  web                      4 env var(s): DATABASE_URL, LOG_LEVEL, PORT, SENTRY_DSN
+  worker                   2 env var(s): QUEUE, REDIS_URL
+
+MISSING:      SENTRY_DSN  (not set in .env; used in web: environment.SENTRY_DSN)
+MISSING:      TAG  (not set in .env; used in cache: image)
+--- stderr:

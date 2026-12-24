@@ -1,0 +1,5 @@
+$ envman compose --file nope.yml
+--- exit: 2
+--- stdout:
+--- stderr:
+envman: open nope.yml: no such file or directory

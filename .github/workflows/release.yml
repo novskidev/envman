@@ -6,7 +6,9 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: write      # create the release, update Formula/envman.rb on main
+  id-token: write      # build provenance attestation
+  attestations: write
 
 jobs:
   build:
@@ -14,14 +16,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: linux
-            arch: amd64
-          - os: linux
-            arch: arm64
-          - os: darwin
-            arch: amd64
-          - os: darwin
-            arch: arm64
+          - { os: linux, arch: amd64 }
+          - { os: linux, arch: arm64 }
+          - { os: darwin, arch: amd64 }
+          - { os: darwin, arch: arm64 }
+          - { os: windows, arch: amd64, ext: .exe }
+          - { os: windows, arch: arm64, ext: .exe }
     env:
       GOOS: ${{ matrix.os }}
       GOARCH: ${{ matrix.arch }}
@@ -33,26 +33,75 @@ jobs:
           go-version: stable
           check-latest: true
       - name: Build
-        run: go build -trimpath -ldflags "-s -w" -o envman-${{ matrix.os }}-${{ matrix.arch }} .
+        run: go build -trimpath -ldflags "-s -w" -o envman-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }} .
       - uses: actions/upload-artifact@v4
         with:
           name: envman-${{ matrix.os }}-${{ matrix.arch }}
-          path: envman-${{ matrix.os }}-${{ matrix.arch }}
+          path: envman-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}
 
   release:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum envman-* > checksums.txt
+          cat checksums.txt
+      - name: Smoke test the linux binary
+        run: |
+          chmod +x dist/envman-linux-amd64
+          dist/envman-linux-amd64 version | grep -F "${GITHUB_REF_NAME#v}"
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/envman-*
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '
+            /^## / { if (found) exit; if (index($0, "[" v "]") || index($0, " " v)) { found=1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Install"
+            echo
+            echo '```sh'
+            echo "curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | sh -s -- $v"
+            echo "brew install ${GITHUB_REPOSITORY_OWNER}/envman/envman   # after: brew tap ${GITHUB_REPOSITORY_OWNER}/envman https://github.com/${GITHUB_REPOSITORY}"
+            echo "go install github.com/${GITHUB_REPOSITORY}@v$v"
+            echo '```'
+            echo
+            echo "Verify a download: \`sha256sum -c checksums.txt --ignore-missing\` or \`gh attestation verify envman-linux-amd64 --repo ${GITHUB_REPOSITORY}\`."
+          } >> notes.md
+          cat notes.md
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/envman-* \
+          gh release create "$GITHUB_REF_NAME" dist/envman-* dist/checksums.txt \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --notes "See README.md and PRD.md. Build from CI." \
-            --generate-notes
+            --notes-file notes.md
+      - name: Update Homebrew formula
+        run: |
+          mkdir -p Formula
+          scripts/gen-formula.sh "${GITHUB_REF_NAME#v}" dist/checksums.txt > Formula/envman.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/envman.rb
+          git diff --cached --quiet || git commit -m "brew: envman ${GITHUB_REF_NAME}"
+          # fast-forwards main when main is at (or behind) the tag; otherwise
+          # replay the formula commit on top of main
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
+          fi

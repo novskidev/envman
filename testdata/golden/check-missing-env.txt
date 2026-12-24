@@ -1,0 +1,5 @@
+$ envman check --env nope
+--- exit: 2
+--- stdout:
+--- stderr:
+envman: local: open nope: no such file or directory

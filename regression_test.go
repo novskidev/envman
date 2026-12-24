@@ -136,7 +136,7 @@ func TestCmdValidateNoDuplicates(t *testing.T) {
 	ex := write(".env.example", "PORT=3000 # required\n# required\nAPI_KEY=x\n")
 
 	out, code := captureStdout(t, func() int {
-		return cmdValidate([]string{"--env", env, "--config", cfg, "--example", ex})
+		return run([]string{"validate", "--env", env, "--config", cfg, "--example", ex}, os.Stdout, os.Stderr)
 	})
 	if code != 1 {
 		t.Errorf("exit = %d, want 1", code)

@@ -1,0 +1,21 @@
+$ envman check --markdown
+--- exit: 1
+--- stdout:
+## envman check: .env vs .env.example
+
+| Status | Count |
+|---|---|
+| :white_check_mark: OK | 3 |
+| :x: MISSING | 2 |
+| :warning: EMPTY | 1 |
+| :grey_exclamation: EXTRA | 1 |
+
+**Issues:**
+
+- `LOG_LEVEL`: MISSING
+- `STRIPE_KEY`: MISSING
+- `JWT_SECRET`: EMPTY
+- `DEBUG_TOOLBAR`: EXTRA
+
+Exit code: `1`
+--- stderr:

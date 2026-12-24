@@ -8,10 +8,11 @@ import (
 
 // EnvFile is a parsed .env file.
 type EnvFile struct {
-	Name  string // display name (path or remote target)
-	Path  string
-	Vars  map[string]string // key -> value ("" means empty)
-	Order []string          // insertion order, for stable output
+	Name   string // display name (path or remote target)
+	Path   string
+	Vars   map[string]string // key -> value ("" means empty)
+	Order  []string          // insertion order, for stable output
+	Remote bool              // fetched over SSH (Name is the target)
 }
 
 // ParseEnv parses .env content. Comments and blank lines are skipped,

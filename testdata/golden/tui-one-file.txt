@@ -1,0 +1,5 @@
+$ envman tui .env
+--- exit: 2
+--- stdout:
+--- stderr:
+envman tui: Compare needs at least 2 files (or none, to use .env* in this directory)

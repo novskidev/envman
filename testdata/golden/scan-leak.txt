@@ -1,0 +1,8 @@
+$ envman scan --file leak.env
+--- exit: 1
+--- stdout:
+Found 3 possible real secret(s) in leak.env (should be placeholders):
+  AWS_ACCESS_KEY_ID = AKIAIO…MPLE   [AWS access key]
+  GITHUB_TOKEN = ghp_12…wxyz   [GitHub PAT]
+  DB_PASSWORD = hunter…ter2   [key-name heuristic]
+--- stderr:

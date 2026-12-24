@@ -1,0 +1,11 @@
+$ envman compare .env .env.staging .env.production
+--- exit: 1
+--- stdout:
+Variable       .env   .env.staging  .env.production
+DATABASE_URL   OK     OK            OK             
+DEBUG_TOOLBAR  OK     MISSING       MISSING        
+JWT_SECRET     EMPTY  EMPTY         OK             
+PORT           OK     OK            OK             
+REDIS_URL      OK     OK            MISSING        
+--- stderr:
+5 problem(s) detected

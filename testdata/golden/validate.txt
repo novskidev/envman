@@ -1,0 +1,6 @@
+$ envman validate
+--- exit: 1
+--- stdout:
+TYPE:     PORT: expected port 1-65535, got "abc"
+REQUIRED: STRIPE_KEY: missing required variable
+--- stderr:

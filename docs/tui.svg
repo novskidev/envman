@@ -5,7 +5,7 @@
 <text x="445" y="22" text-anchor="middle" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#8b949e">envman tui — ~/code/my-app</text>
 <g font-family="JetBrains Mono,SF Mono,Menlo,Consolas,monospace" font-size="13" xml:space="preserve">
 <text x="23.8" y="40" fill="#a78bfa" font-weight="bold" textLength="62.4" lengthAdjust="spacingAndGlyphs">◆ envman</text>
-<text x="94.0" y="40" fill="#7c7c8a" textLength="46.8" lengthAdjust="spacingAndGlyphs">v0.5.0</text>
+<text x="94.0" y="40" fill="#7c7c8a" textLength="46.8" lengthAdjust="spacingAndGlyphs">v0.6.0</text>
 <text x="156.4" y="40" fill="#7c7c8a" textLength="101.4" lengthAdjust="spacingAndGlyphs">~/code/my-app</text>
 <text x="710.2" y="40" fill="#6ee7a8" textLength="7.8" lengthAdjust="spacingAndGlyphs">●</text>
 <text x="725.8" y="40" fill="#7c7c8a" textLength="148.2" lengthAdjust="spacingAndGlyphs">watching · 14:02:05</text>

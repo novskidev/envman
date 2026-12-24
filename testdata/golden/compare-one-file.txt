@@ -1,0 +1,6 @@
+$ envman compare .env
+--- exit: 2
+--- stdout:
+--- stderr:
+envman compare: need at least 2 files
+usage: envman compare .env.local .env.staging .env.production

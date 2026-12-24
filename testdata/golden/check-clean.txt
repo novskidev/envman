@@ -1,0 +1,8 @@
+$ envman check --env .env.ok
+--- exit: 0
+--- stdout:
+ref:     .env.example (6 vars)
+compare: .env.ok (6 vars)
+
+OK: 6  MISSING: 0  EMPTY: 0  EXTRA: 0
+--- stderr:

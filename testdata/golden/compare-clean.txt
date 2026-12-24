@@ -1,0 +1,11 @@
+$ envman compare .env.ok .env.ok
+--- exit: 0
+--- stdout:
+Variable      .env.ok  .env.ok
+DATABASE_URL  OK       OK     
+JWT_SECRET    OK       OK     
+LOG_LEVEL     OK       OK     
+PORT          OK       OK     
+REDIS_URL     OK       OK     
+STRIPE_KEY    OK       OK     
+--- stderr:

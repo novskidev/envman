@@ -145,8 +145,15 @@ func compareMatrix(files []*EnvFile) compareResult {
 	sort.Strings(r.Keys)
 	r.Names = make([]string, len(files))
 	r.ColW = make([]int, len(files))
+	seen := map[string]int{}
 	for i, f := range files {
-		r.Names[i] = filepath.Base(f.Name)
+		r.Names[i] = columnName(f)
+		seen[r.Names[i]]++
+	}
+	for i, f := range files {
+		if seen[r.Names[i]] > 1 {
+			r.Names[i] = f.Name // same short name twice: show the full one
+		}
 		r.ColW[i] = len(r.Names[i])
 	}
 	r.Cells = make([][]string, len(r.Keys))
@@ -168,6 +175,17 @@ func compareMatrix(files []*EnvFile) compareResult {
 		}
 	}
 	return r
+}
+
+// columnName is a short column header: the file name, or host:name for a
+// remote target.
+func columnName(f *EnvFile) string {
+	if f.Remote {
+		if t, err := ParseRemoteTarget(f.Name, "", 22); err == nil {
+			return t.Host + ":" + filepath.Base(t.Path)
+		}
+	}
+	return filepath.Base(f.Name)
 }
 
 // CompareTable prints a presence matrix across env files and returns the
