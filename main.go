@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const version = "0.4.1"
+const version = "0.5.0"
 
 func main() {
 	os.Exit(run(os.Args[1:]))

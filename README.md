@@ -10,7 +10,7 @@ CLI environment variable sync checker — catch `.env` drift **before** deploy, 
 `envman` validates and compares environment variables across files, docker-compose, and remote VPS
 over SSH. Targeted at self-hosters without an enterprise secret manager.
 
-> **Status:** v0.4.1 — Phase 1, 2 & 3 (partial). See [PRD.md](PRD.md) for the full product spec.
+> **Status:** v0.5.0 — Phase 1, 2 & 3 (partial). See [PRD.md](PRD.md) for the full product spec.
 
 <p align="center">
   <img src="docs/demo.svg" alt="envman demo" width="720">
@@ -81,7 +81,7 @@ envman tui --remote deploy@vps:/srv/app/.env # Check tab compares against the se
 ```
 
 ```
- ◆ envman v0.4.1  ~/code/app                                         ● watching · 14:02:05
+ ◆ envman v0.5.0  ~/code/app                                         ● watching · 14:02:05
   Check 5   Compare 18   Scan 1   Validate 2   Compose 1
 ──━━━━━━━──────────────────────────────────────────────────────────────────────────────────
  ✗ 3 missing   ○ 1 empty   + 1 extra   ✓ 3 ok   .env.example → .env
