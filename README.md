@@ -1,149 +1,390 @@
+<div align="center">
+
 # envman
+
+**Catch `.env` drift before you deploy, not after the app crashes.**
 
 [![CI](https://github.com/novskidev/envman/actions/workflows/ci.yml/badge.svg)](https://github.com/novskidev/envman/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/novskidev/envman)](https://github.com/novskidev/envman/releases)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/novskidev/envman)](https://go.dev/dl/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-CLI environment variable sync checker — catch `.env` drift **before** deploy, not after the app crashes.
+<img src="docs/tui.svg" alt="envman tui: the Check tab lists missing, empty and extra variables, with a details panel explaining how to fix the selected one" width="860">
 
-`envman` validates and compares environment variables across files, docker-compose, and remote VPS
-over SSH. Targeted at self-hosters without an enterprise secret manager.
+</div>
 
-> **Status:** v0.5.0 — Phase 1, 2 & 3 (partial). See [PRD.md](PRD.md) for the full product spec.
+`envman` is a single-binary CLI that checks your environment variables. It compares your `.env` files
+against `.env.example`, against each other, against `docker-compose.yml`, and against the `.env` on your
+server over SSH. It flags what's **missing**, **empty**, **extra**, **malformed**, or a **real secret
+committed by accident**. Use it from the terminal, in an interactive dashboard, or as a CI gate before every deploy.
 
-<p align="center">
-  <img src="docs/demo.svg" alt="envman demo" width="720">
-</p>
+It's built for developers and small teams who self-host on a VPS and don't run Vault or Doppler.
+
+## Contents
+
+- [Why envman](#why-envman)
+- [Features](#features)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Commands](#commands)
+- [Interactive dashboard (TUI)](#interactive-dashboard-tui)
+- [Use it as a CI/CD gate](#use-it-as-a-cicd-gate)
+- [Configuration (`.envman.yaml`)](#configuration-envmanyaml)
+- [How `.env` files are read](#how-env-files-are-read)
+- [Exit codes](#exit-codes)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap) · [Development](#development) · [Contributing](#contributing) · [License](#license)
+
+## Why envman
+
+Most failed deploys caused by env vars look like this:
+
+- A teammate adds `STRIPE_KEY` to `.env.example` and the code, but nobody sets it on the server. The app crashes on boot.
+- Staging and production drift apart silently, and you only notice when one of them breaks.
+- A real API key ends up in `.env.example` and gets committed.
+
+`envman` turns these into a red line in your terminal or a failed CI step, before the deploy goes out.
 
 ## Features
 
-| Feature | Command |
-|---|---|
-| Diff checker `.env.example` vs `.env` (missing / empty / extra) | `envman check` |
-| Multi-environment compare as a table | `envman compare` |
-| Remote sync check over SSH (read-only) | `envman check --remote user@host:/path/.env` |
-| CI/CD exit code gate | `envman check --ci` |
-| Secret leak scanner (real secrets in example files) | `envman scan` |
-| Type/format validation + `# required` flagging | `envman validate` |
-| Inspect env vars declared in docker-compose.yml | `envman compose` |
-| JSON / Markdown reports | `envman check --json / --markdown` |
-| Interactive dashboard (all checks in tabs, live reload) | `envman tui` |
+| | Feature | Command |
+|---|---|---|
+| 🔍 | **Diff** `.env.example` against `.env`: missing, empty and extra variables | `envman check` |
+| 🌐 | **Remote check over SSH:** compare against the `.env` on your server (read-only) | `envman check --remote user@host:/path/.env` |
+| 📊 | **Multi-environment matrix:** local, staging and production side by side | `envman compare` |
+| 🔐 | **Secret leak scanner:** real keys and tokens in files that should hold placeholders | `envman scan` |
+| ✅ | **Validation:** types (`url`, `port`, `boolean`…), regex patterns, required variables | `envman validate` |
+| 🐳 | **docker-compose aware:** lists the env vars each service declares | `envman compose` |
+| 🧾 | **Reports:** JSON for tooling, Markdown for PR comments and chat | `envman check --json` / `--markdown` |
+| 🚦 | **CI/CD gate:** a meaningful exit code, minimal output | `envman check --ci` |
+| 🖥️ | **Interactive dashboard:** every check in tabs, live reload, fix hints | `envman tui` |
+
+Plus:
+- A single static binary with no runtime dependencies.
+- Linux and macOS (amd64 and arm64).
+- SSH host-key verification is on by default.
 
 ## Install
+
+### Install script (Linux and macOS)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh
 ```
 
-or build from source (Go >= 1.26):
+The script picks the right binary for your OS and CPU from the
+[latest release](https://github.com/novskidev/envman/releases/latest). It installs to `/usr/local/bin`,
+or to `~/.local/bin` if that directory isn't writable.
+
+<details>
+<summary>Pin a version or choose the install directory</summary>
 
 ```sh
+# a specific version
+curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh -s -- 0.5.0
+
+# a custom directory (it must exist and be writable, otherwise ~/.local/bin is used)
+mkdir -p "$HOME/bin"
+curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | ENVMAN_INSTALL_DIR="$HOME/bin" sh
+```
+
+</details>
+
+### With Go
+
+Requires Go 1.26 or newer. This also works on Windows.
+
+```sh
+go install github.com/novskidev/envman@latest
+```
+
+### Manual download
+
+Download the binary for your platform from the [Releases page](https://github.com/novskidev/envman/releases).
+The files are named `envman-linux-amd64`, `envman-linux-arm64`, `envman-darwin-amd64` and `envman-darwin-arm64`.
+Then:
+
+```sh
+chmod +x envman-darwin-arm64 && sudo mv envman-darwin-arm64 /usr/local/bin/envman
+```
+
+### From source
+
+```sh
+git clone https://github.com/novskidev/envman && cd envman
 go build -o envman .
 ```
 
-## Usage
+Check that it works:
 
 ```sh
+envman version   # envman 0.5.0
+```
+
+## Quick start
+
+From your project root, where `.env.example` and `.env` live:
+
+```sh
+envman check      # is .env in sync with .env.example?
+envman tui        # or open the dashboard and see everything at once
+```
+
+Add a check against your server before deploying:
+
+```sh
+envman check --remote deploy@your-vps:/srv/app/.env --ci
+```
+
+## Commands
+
+The examples below are real output from a sample project.
+
+### `envman check`: `.env.example` vs `.env`
+
+```console
 $ envman check
-ref:     .env.example (4 vars)
-compare: .env (2 vars)
+ref:     .env.example (6 vars)
+compare: .env (5 vars)
 
-MISSING: JWT_SECRET
 MISSING: LOG_LEVEL
-EMPTY:   PORT
-EXTRA:   EXTRA_LOCAL
-OK: 1  MISSING: 2  EMPTY: 1  EXTRA: 1
+MISSING: STRIPE_KEY
+EMPTY:   JWT_SECRET
+EXTRA:   DEBUG_TOOLBAR
+OK: 3  MISSING: 2  EMPTY: 1  EXTRA: 1
 ```
+
+| Status | Meaning |
+|---|---|
+| `MISSING` | in `.env.example`, not in `.env` |
+| `EMPTY` | present but blank |
+| `EXTRA` | in `.env`, not documented in `.env.example` |
+
+| Flag | Default | Description |
+|---|---|---|
+| `--example PATH` | `.env.example` | reference file |
+| `--env PATH` | `.env` | file to check |
+| `--remote TARGET` | | fetch the file to check over SSH (see below) |
+| `--ci` | | minimal output; the exit code is the signal |
+| `--allow-extra` | | `EXTRA` variables don't fail the check (useful for dev-only vars) |
+| `--json` / `--markdown` | | print a report instead (see [Reports](#reports-json--markdown)) |
+| `--timeout DURATION` | `10s` | SSH timeout |
+| `--insecure-ssh` | | skip host-key verification (not recommended) |
+
+### `envman check --remote`: compare against your server
 
 ```sh
-$ envman check --remote deploy@vps.example.com:/srv/app/.env --ci
-MISSING: MY_NEW_VAR
-OK: 12  MISSING: 1  EMPTY: 0  EXTRA: 2
-$ echo $?
-1
+envman check --remote deploy@vps.example.com:/srv/app/.env
+envman check --remote deploy@vps.example.com:2222:/srv/app/.env   # custom SSH port
 ```
+
+envman connects with your SSH key, runs a single `cat` on the remote path, and compares the result
+against your local `.env.example`. Nothing is written on the server. See [Security](#security) for details.
+
+### `envman compare`: matrix across environments
+
+```console
+$ envman compare .env .env.staging .env.production
+Variable       .env   .env.staging  .env.production
+DATABASE_URL   OK     OK            OK
+DEBUG_TOOLBAR  OK     MISSING       MISSING
+JWT_SECRET     EMPTY  EMPTY         OK
+PORT           OK     OK            OK
+REDIS_URL      OK     OK            MISSING
+5 problem(s) detected
+```
+
+It takes two or more files and exits with 1 if any cell is `MISSING` or `EMPTY`.
+
+### `envman scan`: find real secrets in example files
+
+`.env.example` gets committed, so it should only hold placeholders. `scan` flags values that look like real credentials:
+
+```console
+$ envman scan --file .env.example
+Found 3 possible real secret(s) in .env.example (should be placeholders):
+  AWS_ACCESS_KEY_ID = AKIAIO…MPLE   [AWS access key]
+  GITHUB_TOKEN = ghp_12…wxyz   [GitHub PAT]
+  DB_PASSWORD = hunter…ter2   [key-name heuristic]
+```
+
+- **Detects:**
+  - AWS access keys, GitHub tokens, Slack tokens, Stripe live keys, JWTs and long base64 tokens.
+  - Any non-placeholder value under a secret-sounding name (`*_SECRET`, `*_PASSWORD`, `*_TOKEN`, `*_KEY`).
+- **Ignores placeholders:** `your-api-key-here`, `<secret>`, `${VAR}`, `changeme`, `xxx` and similar.
+  `MAX_TOKENS=4096` is not flagged either.
+- **Never prints a full value:** findings are shortened (`AKIAIO…MPLE`).
+
+The default file is `.env.example`. It exits with 1 if anything is found, so you can use it as a pre-commit hook.
+
+### `envman validate`: types, patterns, required variables
+
+```console
+$ envman validate
+TYPE:     PORT: expected port 1-65535, got "abc"
+REQUIRED: STRIPE_KEY: missing required variable
+```
+
+Rules come from two places:
+
+1. An optional [`.envman.yaml`](#configuration-envmanyaml) file.
+2. `# required` comments in `.env.example`, either on the line above a variable or inline:
 
 ```sh
-$ envman compare .env.local .env.staging .env.production
-Variable        .env.local  .env.staging  .env.production
-DATABASE_URL    OK          OK            MISSING
-JWT_SECRET      OK          EMPTY         OK
-PORT            OK          OK            OK
+# .env.example
+# required
+DATABASE_URL=postgres://localhost:5432/app
+PORT=3000          # required
+SENTRY_DSN=        # optional (comments with "not required" or "optional" don't count)
 ```
 
-### Interactive dashboard (TUI)
+| Flag | Default |
+|---|---|
+| `--env PATH` | `.env` |
+| `--config PATH` | `.envman.yaml` |
+| `--example PATH` | `.env.example` |
+
+### `envman compose`: env vars in `docker-compose.yml`
+
+```console
+$ envman compose
+compose: docker-compose.yml
+  web                      3 env var(s): DATABASE_URL, PORT, SENTRY_DSN
+  worker                   1 env var(s): QUEUE
+```
+
+It reads both the map form (`KEY: value`) and the list form (`- KEY=value`). Use `--file` for another path.
+
+### Reports (JSON / Markdown)
+
+```console
+$ envman check --json
+{
+  "ref": ".env.example",
+  "actual": ".env",
+  "ok": 3,
+  "missing": 2,
+  "empty": 1,
+  "extra": 1,
+  "allow_extra": false,
+  "exit_code": 1,
+  "issues": [
+    {
+      "key": "LOG_LEVEL",
+      "status": "MISSING"
+    },
+    {
+      "key": "STRIPE_KEY",
+      "status": "MISSING"
+    },
+    {
+      "key": "JWT_SECRET",
+      "status": "EMPTY"
+    },
+    {
+      "key": "DEBUG_TOOLBAR",
+      "status": "EXTRA"
+    }
+  ]
+}
+```
+
+- **`--markdown`** prints a summary table and an issue list. It's ready to paste into a PR comment, Slack or Telegram.
+- **`--allow-extra`** keeps the counts honest: extras are still listed. It only changes `exit_code`, and the report records it in `allow_extra`.
+
+<p align="center">
+  <img src="docs/demo.svg" alt="envman check output in a terminal" width="720">
+</p>
+
+## Interactive dashboard (TUI)
 
 ```sh
-envman tui                                   # .env.example vs .env, all .env* files in Compare
-envman tui .env.staging .env.production      # pick the files for the Compare tab
-envman tui --remote deploy@vps:/srv/app/.env # Check tab compares against the server
+envman tui                                    # .env.example vs .env; Compare uses every .env* file here
+envman tui .env.staging .env.production       # choose the files for the Compare tab
+envman tui --remote deploy@vps:/srv/app/.env  # the Check tab compares against your server
 ```
 
-```
- ◆ envman v0.5.0  ~/code/app                                         ● watching · 14:02:05
-  Check 5   Compare 18   Scan 1   Validate 2   Compose 1
-──━━━━━━━──────────────────────────────────────────────────────────────────────────────────
- ✗ 3 missing   ○ 1 empty   + 1 extra   ✓ 3 ok   .env.example → .env
-                                                ╭─ details ──────────────────────────────╮
-▌ ✗ STRIPE_KEY      not in .env                 │ STRIPE_KEY                             │
-  ○ API_KEY         empty in .env               │ ✗ MISSING                              │
-  + LOCAL_ONLY      not in .env.example         │                                        │
-  ✓ DATABASE_URL                                │ .env.example  ••••••••••••  28 chars   │
-  ✓ PORT                                        │ .env          not set                  │
-                                                │                                        │
-                                                │ → Add STRIPE_KEY=… to .env. The app    │
-                                                │   expects it because .env.example      │
-                                                │   declares it.                         │
-                                                ╰────────────────────────────────────────╯
- ←→ tabs   ↑↓ move   / filter   v reveal   c copy   o hide ok   r reload   ? help   q quit
-```
+All five checks are in one screen: **Check**, **Compare**, **Scan**, **Validate** and **Compose**.
+Each tab's badge shows its problem count (`✓` when clean, `–` when there's nothing to check).
 
-- Five tabs: **Check**, **Compare**, **Scan**, **Validate** and **Compose**. Each tab's badge shows how many problems it has.
-- The **details** panel shows the selected variable's value in each file and what to do about it.
-  On wide terminals it sits on the right. On narrow ones, or when the Compare table needs the room, it moves to the bottom.
-- **Secret values are masked**: secret-sounding keys, secret-shaped values, and URLs with a password show only their length.
-  Press `v` to reveal them. Placeholders like `your-key-here` stay visible.
-- **Live reload:** save any watched file and the screen updates, with a note saying which file changed.
-- The Compose tab flags passthrough variables (`KEY:` with no value) that `.env` doesn't set.
-- Colors adapt to light and dark terminals. Mouse wheel and clicks work.
-- **Loading:** data loads in the background. When a wait takes longer than 120 ms (for example, fetching over SSH), a
-  dither skeleton (`░▒▓█` with a sweeping band) holds the layout and the stats line shows a timer (`2.4s / 10s`).
-  When the data lands, rows decode into place in under 0.7 s. Reloads keep the current data on screen.
-- **After a reload,** changed rows get a `•` for 3 s, and the header sums it up: `↻ .env changed · ✓ 2 fixed · ✗ 1 new`.
-- **Errors explain the next step**, for example a missing file (run from the project root) or failed SSH (`r` to retry).
-- **Less motion:** `envman tui --no-motion`, `ENVMAN_NO_MOTION=1` or `TERM=dumb` give a static skeleton, no reveal, and no spinner.
-  `NO_COLOR` is respected. Animations pause while the terminal is unfocused and stop completely when idle.
+**Works while you fix things**
+- **Details panel:** the selected variable's value in every file, plus a concrete next step
+  ("Add STRIPE_KEY=… to .env"). On wide terminals it sits on the right; on narrow ones it moves to the bottom.
+- **Live reload:** save any watched file and the screen updates. Changed rows get a `•` for a few seconds,
+  and the header sums it up: `↻ .env changed · ✓ 2 fixed · ✗ 1 new`.
+- **Compose passthrough check:** variables passed through from the host (`KEY:` with no value) are flagged
+  when your `.env` doesn't set them.
+
+**Safe to screen-share**
+- Values that look secret are masked as `•••••••• 28 chars`. That covers secret-sounding names,
+  secret-shaped values, and URLs with a password. Press `v` to reveal them.
+- Placeholders and harmless values like `PORT=3000` stay visible.
+
+**Polished, not noisy**
+- **Loading:** data loads in the background. If a wait takes longer than 120 ms (an SSH fetch, for example),
+  a dither skeleton (`░▒▓█`) holds the layout and the status line shows a timer (`2.4s / 10s`).
+  When the data lands, rows decode into place in under 0.7 s.
+- **Errors explain the next step:** for example "File not found: run from your project root", or
+  "Couldn't read the remote env: press `r` to retry".
+- **Themes:** light and dark themes are picked from your terminal background.
+- **Mouse:** wheel and click work. The layout adapts down to 30×10.
+
+**Keys**
 
 | Key | Action |
 |---|---|
-| `←` `→` / `tab` / `1`–`5` / click | switch tab |
-| `↑` `↓` / `j` `k`, `pgup` `pgdn`, `g` `G`, wheel | move |
+| `←` `→` · `tab` · `1`–`5` · click | switch tab |
+| `↑` `↓` · `j` `k` · `pgup` `pgdn` · `g` `G` · wheel | move |
 | `/` | filter rows (`esc` clears) |
 | `o` | hide / show OK rows |
 | `v` | reveal / hide secret values |
-| `c` | copy the variable name (OSC 52 clipboard) |
-| `r` | reload (and re-fetch the remote env) |
+| `c` | copy the variable name (OSC 52: iTerm2, kitty, WezTerm, Ghostty…) |
+| `r` | reload now (and re-fetch the remote env) |
 | `?` | help and legend |
-| `q` | quit |
+| `q` · `ctrl+c` | quit |
 
-The TUI is for people. Scripts and CI should keep using `check`, `compare`, `scan` and `validate`, which have exit codes.
+**Accessibility and resources**
+- Reduced motion: `--no-motion`, `ENVMAN_NO_MOTION=1` or `TERM=dumb` give a static skeleton and no animations.
+- `NO_COLOR` is respected.
+- Animations pause when the terminal loses focus and stop completely when idle (0% CPU).
 
-### Secret leak scanner
+The TUI is for people. For scripts and CI, use the commands above, which have stable output and exit codes.
 
-```sh
-$ envman scan --file .env.example
-Found 2 possible real secret(s) in .env.example (should be placeholders):
-  VITE_SUPABASE_ANON_KEY = eyJhb…Uts   [JWT (HS256)]
-  DB_PASSWORD = superse…t0r            [key-name heuristic]
-```
+## Use it as a CI/CD gate
 
-Exit code 1 if anything is flagged. Catches secrets that slipped into example files.
-
-### Validation rules (`.envman.yaml`)
+Run envman before your deploy step, so the deploy only happens when the server's `.env` has everything the code expects:
 
 ```yaml
-# .envman.yaml
+# .github/workflows/deploy.yml
+- name: Check server env is in sync
+  run: |
+    curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh
+    envman check --remote "$SERVER:/srv/app/.env" --ci --allow-extra
+  env:
+    SERVER: ${{ secrets.DEPLOY_TARGET }}   # e.g. deploy@vps.example.com
+```
+
+The runner needs an SSH key with read access to the server (for example via `webfactory/ssh-agent`),
+and the host in `known_hosts`:
+
+```sh
+ssh-keyscan -H vps.example.com >> ~/.ssh/known_hosts
+```
+
+More gates:
+
+```sh
+envman scan                 # fail if a real secret is in .env.example
+envman validate             # fail on wrong types / missing required vars
+envman check --json > envman-report.json   # keep a machine-readable artifact
+```
+
+## Configuration (`.envman.yaml`)
+
+This file is optional and lives in your project root.
+
+```yaml
 rules:
   DATABASE_URL:
     required: true
@@ -153,104 +394,146 @@ rules:
     type: port
   DEBUG:
     type: boolean
+  LOG_LEVEL:
+    pattern: "^(debug|info|warn|error)$"
   APP_ID:
     pattern: "^app_[a-z0-9]{16}$"
 ```
 
-```sh
-$ envman validate
-REQUIRED: DATABASE_URL: missing required variable
-TYPE:     PORT: expected port 1-65535, got "abc"
-```
+| Key | Description |
+|---|---|
+| `required` | the variable must exist and be non-empty |
+| `type` | one of the types below |
+| `pattern` | a Go regular expression the value must match |
 
-Variables marked with `# required` in `.env.example` are enforced too:
+| `type` | Accepts |
+|---|---|
+| `url` | a URL with scheme and host (`https://…`, `postgres://…`) |
+| `port` | an integer from 1 to 65535 |
+| `boolean` | `true` `false` `1` `0` `yes` `no` `on` `off` |
+| `integer` | a whole number |
+| `float` | a decimal number |
+| `string` | anything (the default) |
 
-```sh
-# .env.example
-# required
-DATABASE_URL=postgres://localhost/db
-API_KEY=your-key      # required
-```
+Rules in `.envman.yaml` take precedence over `# required` comments for the same variable.
+
+## How `.env` files are read
+
+| Input | Result |
+|---|---|
+| `KEY=value` | `value` |
+| `export KEY=value` | `value` (the `export` is ignored) |
+| `KEY="quoted value"` / `KEY='single'` | the value without the quotes |
+| `KEY=value # comment` | `value` (`#` after whitespace starts a comment) |
+| `URL=http://host/#anchor` | kept intact (no whitespace before `#`) |
+| `KEY="a # b" # note` | `a # b` |
+| `KEY=` | empty (reported as `EMPTY`) |
+| `# comment`, blank lines, lines without `=` | skipped |
+| duplicate keys | the last one wins |
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| 0 | all OK |
-| 1 | problems found (MISSING / EMPTY / EXTRA, unless `--allow-extra`) |
-| 2 | usage or local file error |
-| 3 | remote (SSH) error |
+| `0` | everything is OK |
+| `1` | problems found (missing, empty or extra variables; secrets; rule violations) |
+| `2` | usage error or a local file problem |
+| `3` | remote (SSH) error |
 
-Use `--allow-extra` when your local `.env` legitimately has dev-only variables.
+## Security
 
-## CI/CD gate
+- **Read-only on servers:** `--remote` only runs `cat <path>` (shell-quoted). envman never writes, syncs or deletes remote files.
+- **Host keys are verified by default** against `~/.ssh/known_hosts`. Unknown hosts are rejected with the
+  `ssh-keyscan` command that fixes it. `--insecure-ssh` turns this off; only use it if you understand the risk.
+- **SSH authentication:** envman uses `~/.ssh/id_ed25519`, `id_rsa`, `id_ecdsa` and `id_dsa`, then ssh-agent
+  (`SSH_AUTH_SOCK`). Passphrase-protected keys work through ssh-agent.
+- **No full secrets in output:** `scan` shortens every value it prints, and the TUI masks secret-looking values until you press `v`.
+- **No telemetry:** envman makes no network calls except the SSH connection you ask for.
+- **Dependencies** are scanned with `govulncheck` on every CI run.
 
-Drop this before your deploy step — the deploy only runs if env files are in sync:
+## Troubleshooting
 
-```yaml
-- name: Env sync check (local vs server)
-  run: |
-    curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh
-    envman check --remote ${{ secrets.SERVER }}:/srv/app/.env --ci --allow-extra
-  env:
-    SERVER: deploy@vps.example.com
+<details>
+<summary><code>knownhosts: key is unknown</code></summary>
+
+The server isn't in your `known_hosts` yet. Check its fingerprint, then add it:
+
+```sh
+ssh-keyscan -H your-vps >> ~/.ssh/known_hosts
 ```
 
-The runner needs an SSH deploy key (via ssh-agent) with read access to the server.
+</details>
 
-## SSH security notes
+<details>
+<summary><code>no SSH auth method available</code> or <code>unable to authenticate</code></summary>
 
-- **Read-only by design** — `envman` only runs `cat` on the remote host. No push/sync in this phase.
-- **Host key verification on by default** — first connection to an unknown host fails with
-  a hint: `ssh-keyscan -H <host> >> ~/.ssh/known_hosts`. Use `--insecure-ssh` explicitly to opt out.
-- Auth uses keys in `~/.ssh/id_ed25519`, `id_rsa`, `id_ecdsa`, `id_dsa`, then ssh-agent.
+envman didn't find a usable key. If your key has a passphrase, load it into the agent with `ssh-add ~/.ssh/id_ed25519`.
+Also make sure that `ssh user@host cat /path/.env` works with the same user.
 
-## Config reference (`.envman.yaml`)
+</details>
 
-All rule types: `required`, `type`, `pattern`.
+<details>
+<summary><code>envman tui: needs an interactive terminal</code></summary>
 
-| `type` | accepts |
-|---|---|
-| `url` | `http(s)://…` |
-| `port` | 1–65535 |
-| `boolean` | `true`/`false` |
-| `integer` | whole number |
-| `float` | decimal number |
-| `string` | anything (default) |
+The TUI only runs in a real terminal, not when its output is piped or in CI. Use `check`, `compare`, `scan` or `validate` there.
 
-```yaml
-rules:
-  DATABASE_URL:
-    required: true
-    type: url
-  PORT:
-    required: true
-    type: port
-  DEBUG:
-    type: boolean
-  APP_ID:
-    pattern: "^app_[a-z0-9]{16}$"
-```
+</details>
+
+<details>
+<summary>Copy (<code>c</code>) does nothing</summary>
+
+Copying uses OSC 52, which is supported by iTerm2, kitty, WezTerm, Ghostty, Windows Terminal and tmux
+(with `set -g set-clipboard on`). macOS Terminal.app doesn't support it.
+
+</details>
+
+<details>
+<summary>Windows</summary>
+
+There are no prebuilt Windows binaries yet. `go install github.com/novskidev/envman@latest` works.
+
+</details>
 
 ## Roadmap
 
-- **Phase 3 (partial):** docker-compose inspect + JSON/Markdown reports done. `envman push`/`pull` sync (explicit confirm) + Telegram notifier pending.
-- **Out of scope:** full secret management (not a Vault/Doppler replacement).
+- [x] Diff, multi-environment compare, remote SSH check, CI gate
+- [x] Secret scanner, type/pattern validation, `# required` flagging
+- [x] docker-compose inspection, JSON/Markdown reports
+- [x] Interactive TUI dashboard
+- [ ] `envman push` / `envman pull`: sync variables to a server, with explicit confirmation
+- [ ] Telegram notifications for reports
+- [ ] Prebuilt Windows binaries, Homebrew tap
+
+envman checks and syncs. It is not a secret store and doesn't replace Vault or Doppler.
+The full product spec is in [PRD.md](PRD.md) (in Indonesian).
 
 ## Development
 
 ```sh
-go test ./...
-go build ./...
+go test ./...                                # unit, TUI, SSH end-to-end tests
+go test -race ./...
+go vet ./...
+go test -fuzz=FuzzParseEnv -fuzztime=30s .   # fuzz targets: FuzzParseEnv, FuzzSplitValue,
+                                             # FuzzParseRemoteTarget, FuzzDecoder, FuzzWrap
+go build -o envman .
 ```
 
 ## Contributing
 
-1. Fork + branch.
-2. Keep it stdlib-first and boring — no new deps unless they earn their place.
+1. Fork the repo and create a branch.
+2. Keep it boring and stdlib-first. Add a dependency only when it clearly earns its place.
 3. Every behavior change ships with a test.
-4. PR against `main`. CI (build + test + vet) must pass.
+4. Open a PR against `main`. CI (build, test, vet, govulncheck) must pass.
+
+Bug reports and feature ideas are welcome in [Issues](https://github.com/novskidev/envman/issues).
+
+## Credits
+
+- The TUI is built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) and
+  [Lip Gloss](https://github.com/charmbracelet/lipgloss).
+- The loading skeleton and decode reveal are adapted from
+  [ascii-reveal](https://github.com/quanhoangindex/ascii-reveal) by Quan Hoang (MIT).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
