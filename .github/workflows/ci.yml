@@ -22,3 +22,48 @@ jobs:
         run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # the release ships macOS and Windows binaries, so the tests run there too
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+      - run: go test ./...
+      - name: Smoke test the built binary
+        shell: bash
+        run: |
+          go build -o envman-ci .
+          ./envman-ci version
+          cd "$(mktemp -d)"
+          printf 'A=1\nB=2\n' > .env.example
+          printf 'A=1\n' > .env
+          set +e
+          "$GITHUB_WORKSPACE/envman-ci" check --ci; code=$?
+          set -e
+          test "$code" = 1 || { echo "want exit 1, got $code"; exit 1; }
+
+  # install.sh against the latest published release, on every OS it supports
+  # (bash on windows-latest is Git Bash)
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.sh
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/envman-bin"
+          ENVMAN_INSTALL_DIR="$dir" sh install.sh
+          ls -l "$dir"
+          "$dir"/envman* version
