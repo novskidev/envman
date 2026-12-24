@@ -18,6 +18,14 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/golden files")
 
+// TestMain makes test output independent of where tests run: inside GitHub
+// Actions envman adds annotations, which tests that want them enable themselves.
+func TestMain(m *testing.M) {
+	os.Unsetenv("GITHUB_ACTIONS")
+	os.Unsetenv("ENVMAN_NO_ANNOTATIONS")
+	os.Exit(m.Run())
+}
+
 // goldenProject writes a realistic sample project into a temp dir and chdirs
 // into it. Secret-shaped values are built by concatenation so this file
 // itself doesn't look like it holds credentials.
