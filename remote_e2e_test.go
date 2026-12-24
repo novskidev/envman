@@ -134,7 +134,7 @@ func forward(nc ssh.NewChannel) {
 func sshHome(t *testing.T) ssh.PublicKey {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHome(t, home)
 	t.Setenv("SSH_AUTH_SOCK", "")
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	block, err := ssh.MarshalPrivateKey(priv, "")

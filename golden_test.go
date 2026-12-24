@@ -55,7 +55,7 @@ func goldenProject(t *testing.T) {
 	}
 	t.Chdir(dir)
 	// SSH must not touch the real ~/.ssh, and must fail the same way everywhere
-	t.Setenv("HOME", t.TempDir())
+	setHome(t, t.TempDir())
 	t.Setenv("SSH_AUTH_SOCK", "")
 	t.Setenv("GITHUB_ACTIONS", "")
 }
@@ -131,11 +131,19 @@ func TestGolden(t *testing.T) {
 			if err != nil {
 				t.Fatalf("no golden file (run with -update): %v", err)
 			}
-			if got != string(want) {
+			if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
 				t.Errorf("output changed for `envman %s`\n--- want:\n%s\n--- got:\n%s", tc.args, want, got)
 			}
 		})
 	}
+}
+
+// setHome points the home directory at dir: HOME on Unix, USERPROFILE on
+// Windows (os.UserHomeDir reads that one there).
+func setHome(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 }
 
 // goldenDir is testdata/golden in the source tree (tests chdir away from it).
@@ -185,7 +193,7 @@ func TestGoldenBinary(t *testing.T) {
 			got = strings.ReplaceAll(got, wd, "$PROJECT")
 			got = regexp.MustCompile(`envman \d+\.\d+\.\d+`).ReplaceAllString(got, "envman $$VERSION")
 			want, _ := os.ReadFile(filepath.Join(goldenDir(t), tc.name+".txt"))
-			if got != string(want) {
+			if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
 				t.Errorf("binary differs for `envman %s`\n--- want:\n%s\n--- got:\n%s", tc.args, want, got)
 			}
 		})

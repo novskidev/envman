@@ -92,11 +92,12 @@ func TestSSHConfigInclude(t *testing.T) {
 }
 
 func TestExpandTokens(t *testing.T) {
-	t.Setenv("HOME", "/home/me")
-	if got := expandTokens("~/.ssh/%h_%r", "db.example.com", "deploy"); got != "/home/me/.ssh/db.example.com_deploy" {
+	home := t.TempDir()
+	setHome(t, home)
+	if got := expandTokens("~/.ssh/%h_%r", "db.example.com", "deploy"); got != filepath.Join(home, ".ssh", "db.example.com_deploy") {
 		t.Errorf("got %q", got)
 	}
-	if got := expandTokens("%d/k%%", "h", "u"); got != "/home/me/k%" {
+	if got := expandTokens("%d/k%%", "h", "u"); got != home+"/k%" {
 		t.Errorf("got %q", got)
 	}
 }

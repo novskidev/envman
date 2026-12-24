@@ -461,7 +461,7 @@ func loadKeySigners(identities []string) (signers []ssh.Signer, locked []string)
 		var pm *ssh.PassphraseMissingError
 		switch {
 		case errors.As(err, &pm):
-			locked = append(locked, strings.Replace(p, home, "~", 1))
+			locked = append(locked, filepath.ToSlash(strings.Replace(p, home, "~", 1)))
 		case err == nil:
 			signers = append(signers, s)
 		}
