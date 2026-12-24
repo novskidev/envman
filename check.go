@@ -117,66 +117,74 @@ func RenderIssues(w io.Writer, ref, actual *EnvFile, issues []Issue, ci bool) {
 	fmt.Fprintf(w, "OK: %d  MISSING: %d  EMPTY: %d  EXTRA: %d\n", ok, counts[StatusMissing], counts[StatusEmpty], counts[StatusExtra])
 }
 
-// CompareTable prints a presence matrix across env files and returns the
-// number of problem cells (MISSING or EMPTY).
-func CompareTable(w io.Writer, files []*EnvFile) int {
+// compareResult is the presence matrix behind CompareTable.
+type compareResult struct {
+	Names    []string   // base name per file (column headers)
+	Keys     []string   // sorted union of keys (rows)
+	Cells    [][]string // Cells[key][file]: OK | MISSING | EMPTY
+	KeyW     int        // width of the Variable column
+	ColW     []int      // width per file column
+	Problems int        // MISSING + EMPTY cells
+}
+
+// compareMatrix builds the presence matrix across env files.
+func compareMatrix(files []*EnvFile) compareResult {
 	keys := map[string]bool{}
 	for _, f := range files {
 		for _, k := range f.Order {
 			keys[k] = true
 		}
 	}
-	sorted := make([]string, 0, len(keys))
+	r := compareResult{KeyW: len("Variable")}
 	for k := range keys {
-		sorted = append(sorted, k)
-	}
-	sort.Strings(sorted)
-
-	names := make([]string, len(files))
-	colW := make([]int, len(files))
-	for i, f := range files {
-		names[i] = filepath.Base(f.Name)
-		colW[i] = len(names[i])
-	}
-	keyW := len("Variable")
-	for _, k := range sorted {
-		if len(k) > keyW {
-			keyW = len(k)
+		r.Keys = append(r.Keys, k)
+		if len(k) > r.KeyW {
+			r.KeyW = len(k)
 		}
 	}
-	cells := make([][]string, len(files))
-	for i := range files {
-		cells[i] = make([]string, len(sorted))
+	sort.Strings(r.Keys)
+	r.Names = make([]string, len(files))
+	r.ColW = make([]int, len(files))
+	for i, f := range files {
+		r.Names[i] = filepath.Base(f.Name)
+		r.ColW[i] = len(r.Names[i])
 	}
-	issues := 0
-	for j, k := range sorted {
+	r.Cells = make([][]string, len(r.Keys))
+	for j, k := range r.Keys {
+		r.Cells[j] = make([]string, len(files))
 		for i, f := range files {
 			cell := "OK"
-			v, ok := f.Vars[k]
-			if !ok {
+			if v, ok := f.Vars[k]; !ok {
 				cell = "MISSING"
-				issues++
+				r.Problems++
 			} else if strings.TrimSpace(v) == "" {
 				cell = "EMPTY"
-				issues++
+				r.Problems++
 			}
-			cells[i][j] = cell
-			if len(cell) > colW[i] {
-				colW[i] = len(cell)
+			r.Cells[j][i] = cell
+			if len(cell) > r.ColW[i] {
+				r.ColW[i] = len(cell)
 			}
 		}
 	}
-	fmt.Fprintf(w, "%-*s", keyW, "Variable")
-	for i, n := range names {
-		fmt.Fprintf(w, "  %-*s", colW[i], n)
+	return r
+}
+
+// CompareTable prints a presence matrix across env files and returns the
+// number of problem cells (MISSING or EMPTY).
+func CompareTable(w io.Writer, files []*EnvFile) int {
+	r := compareMatrix(files)
+	fmt.Fprintf(w, "%-*s", r.KeyW, "Variable")
+	for i, n := range r.Names {
+		fmt.Fprintf(w, "  %-*s", r.ColW[i], n)
 	}
 	fmt.Fprintln(w)
-	for j, k := range sorted {
-		fmt.Fprintf(w, "%-*s", keyW, k)
+	for j, k := range r.Keys {
+		fmt.Fprintf(w, "%-*s", r.KeyW, k)
 		for i := range files {
-			fmt.Fprintf(w, "  %-*s", colW[i], cells[i][j])
+			fmt.Fprintf(w, "  %-*s", r.ColW[i], r.Cells[j][i])
 		}
 		fmt.Fprintln(w)
 	}
-	return issues
+	return r.Problems
 }

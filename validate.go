@@ -93,6 +93,57 @@ func (c *Config) Validate(f *EnvFile) []ValidationIssue {
 	return out
 }
 
+// loadRules reads .envman.yaml and adds a required rule for every
+// "# required" variable in the example file that the yaml doesn't define.
+// A missing rules or example file is not an error.
+func loadRules(configPath, examplePath string) (*Config, error) {
+	cfg, err := LoadConfig(configPath)
+	if err != nil {
+		return nil, err
+	}
+	if content, err := os.ReadFile(examplePath); err == nil {
+		for key := range requiredFromComments(string(content)) {
+			if _, ok := cfg.Rules[key]; !ok {
+				cfg.Rules[key] = Rule{Required: true}
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+// runValidation checks every rule from loadRules once against the env file.
+func runValidation(envPath, configPath, examplePath string) ([]ValidationIssue, error) {
+	cfg, err := loadRules(configPath, examplePath)
+	if err != nil {
+		return nil, err
+	}
+	f, err := LoadEnv(envPath, envPath)
+	if err != nil {
+		return nil, err
+	}
+	return cfg.Validate(f), nil
+}
+
+// describe renders a rule for display, e.g. "required · type port".
+func (r Rule) describe() string {
+	var parts []string
+	if r.Required {
+		parts = append(parts, "required")
+	}
+	if r.Type != "" {
+		parts = append(parts, "type "+r.Type)
+	}
+	if r.Pattern != "" {
+		parts = append(parts, "pattern "+r.Pattern)
+	}
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, " · ")
+}
+
 func checkType(t, val string) string {
 	switch t {
 	case "url":

@@ -28,6 +28,7 @@ over SSH. Targeted at self-hosters without an enterprise secret manager.
 | Type/format validation + `# required` flagging | `envman validate` |
 | Inspect env vars declared in docker-compose.yml | `envman compose` |
 | JSON / Markdown reports | `envman check --json / --markdown` |
+| Interactive dashboard (all checks in tabs, live reload) | `envman tui` |
 
 ## Install
 
@@ -70,6 +71,63 @@ DATABASE_URL    OK          OK            MISSING
 JWT_SECRET      OK          EMPTY         OK
 PORT            OK          OK            OK
 ```
+
+### Interactive dashboard (TUI)
+
+```sh
+envman tui                                   # .env.example vs .env, all .env* files in Compare
+envman tui .env.staging .env.production      # pick the files for the Compare tab
+envman tui --remote deploy@vps:/srv/app/.env # Check tab compares against the server
+```
+
+```
+ ◆ envman v0.4.1  ~/code/app                                         ● watching · 14:02:05
+  Check 5   Compare 18   Scan 1   Validate 2   Compose 1
+──━━━━━━━──────────────────────────────────────────────────────────────────────────────────
+ ✗ 3 missing   ○ 1 empty   + 1 extra   ✓ 3 ok   .env.example → .env
+                                                ╭─ details ──────────────────────────────╮
+▌ ✗ STRIPE_KEY      not in .env                 │ STRIPE_KEY                             │
+  ○ API_KEY         empty in .env               │ ✗ MISSING                              │
+  + LOCAL_ONLY      not in .env.example         │                                        │
+  ✓ DATABASE_URL                                │ .env.example  ••••••••••••  28 chars   │
+  ✓ PORT                                        │ .env          not set                  │
+                                                │                                        │
+                                                │ → Add STRIPE_KEY=… to .env. The app    │
+                                                │   expects it because .env.example      │
+                                                │   declares it.                         │
+                                                ╰────────────────────────────────────────╯
+ ←→ tabs   ↑↓ move   / filter   v reveal   c copy   o hide ok   r reload   ? help   q quit
+```
+
+- Five tabs: **Check**, **Compare**, **Scan**, **Validate** and **Compose**. Each tab's badge shows how many problems it has.
+- The **details** panel shows the selected variable's value in each file and what to do about it.
+  On wide terminals it sits on the right. On narrow ones, or when the Compare table needs the room, it moves to the bottom.
+- **Secret values are masked**: secret-sounding keys, secret-shaped values, and URLs with a password show only their length.
+  Press `v` to reveal them. Placeholders like `your-key-here` stay visible.
+- **Live reload:** save any watched file and the screen updates, with a note saying which file changed.
+- The Compose tab flags passthrough variables (`KEY:` with no value) that `.env` doesn't set.
+- Colors adapt to light and dark terminals. Mouse wheel and clicks work.
+- **Loading:** data loads in the background. When a wait takes longer than 120 ms (for example, fetching over SSH), a
+  dither skeleton (`░▒▓█` with a sweeping band) holds the layout and the stats line shows a timer (`2.4s / 10s`).
+  When the data lands, rows decode into place in under 0.7 s. Reloads keep the current data on screen.
+- **After a reload,** changed rows get a `•` for 3 s, and the header sums it up: `↻ .env changed · ✓ 2 fixed · ✗ 1 new`.
+- **Errors explain the next step**, for example a missing file (run from the project root) or failed SSH (`r` to retry).
+- **Less motion:** `envman tui --no-motion`, `ENVMAN_NO_MOTION=1` or `TERM=dumb` give a static skeleton, no reveal, and no spinner.
+  `NO_COLOR` is respected. Animations pause while the terminal is unfocused and stop completely when idle.
+
+| Key | Action |
+|---|---|
+| `←` `→` / `tab` / `1`–`5` / click | switch tab |
+| `↑` `↓` / `j` `k`, `pgup` `pgdn`, `g` `G`, wheel | move |
+| `/` | filter rows (`esc` clears) |
+| `o` | hide / show OK rows |
+| `v` | reveal / hide secret values |
+| `c` | copy the variable name (OSC 52 clipboard) |
+| `r` | reload (and re-fetch the remote env) |
+| `?` | help and legend |
+| `q` | quit |
+
+The TUI is for people. Scripts and CI should keep using `check`, `compare`, `scan` and `validate`, which have exit codes.
 
 ### Secret leak scanner
 

@@ -30,6 +30,8 @@ func run(args []string) int {
 		return cmdValidate(args[1:])
 	case "compose":
 		return cmdCompose(args[1:])
+	case "tui", "ui":
+		return cmdTUI(args[1:])
 	case "version", "--version", "-v":
 		fmt.Printf("envman %s\n", version)
 		return 0
@@ -170,30 +172,11 @@ func cmdValidate(args []string) int {
 	flConfig := fs.String("config", ".envman.yaml", "rules file")
 	flExample := fs.String("example", ".env.example", "reference file to mine # required comments")
 	fs.Parse(args)
-	cfg, err := LoadConfig(*flConfig)
+	issues, err := runValidation(*flEnv, *flConfig, *flExample)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "envman: %v\n", err)
 		return 2
 	}
-	f, err := LoadEnv(*flEnv, *flEnv)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "envman: %v\n", err)
-		return 2
-	}
-	// "# required" comments in the example file add rules not already in
-	// .envman.yaml; then every rule is checked exactly once.
-	if content, err := os.ReadFile(*flExample); err == nil {
-		for key := range requiredFromComments(string(content)) {
-			if _, ok := cfg.Rules[key]; ok {
-				continue // rule-defined takes precedence
-			}
-			cfg.Rules[key] = Rule{Required: true}
-		}
-	} else if !os.IsNotExist(err) {
-		fmt.Fprintf(os.Stderr, "envman: %v\n", err)
-		return 2
-	}
-	issues := cfg.Validate(f)
 	renderValidation(os.Stdout, issues)
 	if len(issues) > 0 {
 		return 1
@@ -219,6 +202,10 @@ Usage:
       Check rules from .envman.yaml + "# required" comments in .env.example.
   envman compose [--file docker-compose.yml]
       List environment variables declared per service in a compose file.
+  envman tui [--remote TARGET] [--no-motion] [FILE1 FILE2 ...]
+      Interactive dashboard: Check, Compare, Scan, Validate and Compose in
+      tabs, refreshed automatically when the files change. Compare uses the
+      given files, or every .env* file in the directory.
 
 Flags (check):
   --example PATH       reference file           (default .env.example)
@@ -242,5 +229,6 @@ Examples:
   envman check --ci
   envman check --remote deploy@vps.example.com:/srv/app/.env --ci
   envman compare .env.local .env.staging .env.production
+  envman tui
 `, version)
 }
