@@ -120,6 +120,7 @@ func TestGolden(t *testing.T) {
 			got := fmt.Sprintf("$ envman %s\n--- exit: %d\n--- stdout:\n%s--- stderr:\n%s", tc.args, code, out.String(), errb.String())
 			got = strings.ReplaceAll(got, wd, "$PROJECT")
 			got = strings.ReplaceAll(got, "envman "+version, "envman $VERSION")
+			got = normalizeOSErrors(got)
 			path := filepath.Join(goldenDir(t), tc.name+".txt")
 			if *update {
 				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
@@ -136,6 +137,15 @@ func TestGolden(t *testing.T) {
 			}
 		})
 	}
+}
+
+// normalizeOSErrors maps Windows wording of "file not found" to the Unix one,
+// so one set of golden files works on every OS.
+func normalizeOSErrors(s string) string {
+	return strings.NewReplacer(
+		"The system cannot find the file specified.", "no such file or directory",
+		"The system cannot find the path specified.", "no such file or directory",
+	).Replace(s)
 }
 
 // setHome points the home directory at dir: HOME on Unix, USERPROFILE on
