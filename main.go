@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/term"
 )
 
 const version = "0.6.0"
@@ -38,8 +40,20 @@ func (a app) parse(fs *flag.FlagSet, args []string) (code int, ok bool) {
 	return 0, true
 }
 
+// interactive reports whether output goes to the real terminal and input
+// comes from one. ENVMAN_NO_TUI=1 keeps plain `envman` printing help.
+func (a app) interactive() bool {
+	return a.stdout == io.Writer(os.Stdout) && os.Getenv("ENVMAN_NO_TUI") == "" &&
+		term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
+}
+
 func (a app) run(args []string) int {
 	if len(args) == 0 {
+		// a person at a terminal gets the dashboard; scripts, pipes and CI
+		// keep getting the help text (and exit code 0)
+		if a.interactive() {
+			return a.cmdTUI(nil)
+		}
 		usage(a.stdout)
 		return 0
 	}
@@ -293,6 +307,9 @@ func usage(w io.Writer) {
 	fmt.Fprintf(w, `envman %s - environment variable sync checker
 
 Usage:
+  envman
+      With no command, in a terminal: open the interactive dashboard
+      (same as envman tui). Piped or in scripts: print this help.
   envman check [flags]
       Compare reference (.env.example) with actual env (.env).
       Detects: MISSING, EMPTY, EXTRA. Exit 1 on problems.

@@ -3,6 +3,12 @@
 All notable changes to envman. Versions follow [semantic versioning](https://semver.org);
 before 1.0, minor versions may change output formats, and those changes are called out below.
 
+## [Unreleased]
+
+### Changed
+- `envman` with no command opens the interactive dashboard when run in a terminal. Piped or in scripts it
+  still prints the help text (exit code 0). `ENVMAN_NO_TUI=1` keeps the old behaviour in a terminal.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

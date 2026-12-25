@@ -147,8 +147,8 @@ envman version   # envman 0.6.0
 From your project root, where `.env.example` and `.env` live:
 
 ```sh
-envman check      # is .env in sync with .env.example?
-envman tui        # or open the dashboard and see everything at once
+envman            # open the interactive dashboard (same as envman tui)
+envman check      # or just ask: is .env in sync with .env.example?
 ```
 
 Add a check against your server before deploying:
@@ -392,7 +392,11 @@ $ envman check --json
 
 ## Interactive dashboard (TUI)
 
+Run `envman` with no command in a terminal and the dashboard opens. When it isn't a terminal (piped, scripts,
+CI), plain `envman` prints the help text instead; `ENVMAN_NO_TUI=1` does the same in a terminal.
+
 ```sh
+envman                                        # same as envman tui
 envman tui                                    # .env.example vs .env; Compare uses every .env* file here
 envman tui .env.staging .env.production       # choose the files for the Compare tab
 envman tui --remote deploy@vps:/srv/app/.env  # the Check tab compares against your server
