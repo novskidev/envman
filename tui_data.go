@@ -75,7 +75,13 @@ type row struct {
 	cells  []string // Compare only: one status per file
 	fields []field  // detail panel
 	advice string   // detail panel: what to do about it
+
+	editFile string // local env file `e` writes this variable to ("" = not editable)
+	editNote string // why it isn't editable, shown when `e` is pressed
 }
+
+// editVar is the variable a row edits (keys are indented in the Compose tab).
+func (r row) editVar() string { return strings.TrimSpace(r.key) }
 
 func (r row) searchText() string {
 	return strings.ToLower(r.label + " " + r.key + " " + r.hint + " " + strings.Join(r.cells, " "))
@@ -228,9 +234,13 @@ func checkTabData(o tuiOptions, rs remoteState) tabData {
 		},
 		empty: "Both files are empty",
 	}
+	editFile, editNote := o.Env, ""
+	if o.Remote != "" || act.Remote {
+		editFile, editNote = "", "The remote env is read-only: envman never writes to servers."
+	}
 	for _, iss := range issues {
 		r := row{kind: statusKind(iss.Status), label: iss.Status.String(), key: iss.Key,
-			fields: []field{envField(ref, iss.Key), envField(act, iss.Key)}}
+			fields: []field{envField(ref, iss.Key), envField(act, iss.Key)}, editFile: editFile, editNote: editNote}
 		switch iss.Status {
 		case StatusMissing:
 			r.hint = "not in " + act.Name
@@ -253,7 +263,7 @@ func checkTabData(o tuiOptions, rs remoteState) tabData {
 	sort.Strings(ok)
 	for _, k := range ok {
 		d.rows = append(d.rows, row{kind: kindOK, label: "OK", key: k,
-			fields: []field{envField(ref, k), envField(act, k)}, advice: "In sync."})
+			fields: []field{envField(ref, k), envField(act, k)}, advice: "In sync.", editFile: editFile, editNote: editNote})
 	}
 	return d
 }
@@ -303,7 +313,8 @@ func compareTabData(o tuiOptions) tabData {
 	d := tabData{problems: m.Problems, header: m.Names, empty: "No variables in any file"}
 	missing, empty := 0, 0
 	for j, k := range m.Keys {
-		r := row{kind: kindOK, label: "OK", key: k, cells: m.Cells[j]}
+		r := row{kind: kindOK, label: "OK", key: k, cells: m.Cells[j],
+			editNote: "Compare shows several files, so there's no single one to edit. Fix it from the Check tab, or run envman tui --env <file>."}
 		var lacking []string
 		for i, c := range m.Cells[j] {
 			r.fields = append(r.fields, envField(files[i], k))
@@ -358,7 +369,7 @@ func scanTabData(o tuiOptions) tabData {
 	}
 	for _, fd := range findings {
 		d.rows = append(d.rows, row{
-			kind: kindSecret, label: "SECRET", key: fd.Key, hint: fd.Probe,
+			kind: kindSecret, label: "SECRET", key: fd.Key, hint: fd.Probe, editFile: o.Example,
 			fields: []field{{label: f.Name, value: f.Vars[fd.Key], present: true, sensitive: true}, {label: "detector", value: fd.Probe, present: true}},
 			advice: "This file is usually committed. Replace the value with a placeholder (e.g. " + fd.Key + "=your-value-here). If it was ever committed, rotate the secret too.",
 		})
@@ -391,7 +402,7 @@ func validateTabData(o tuiOptions) tabData {
 			typ++
 		}
 		d.rows = append(d.rows, row{
-			kind: k, label: strings.ToUpper(iss.Field), key: iss.Key, hint: iss.Msg,
+			kind: k, label: strings.ToUpper(iss.Field), key: iss.Key, hint: iss.Msg, editFile: o.Env,
 			fields: []field{envField(env, iss.Key), {label: "rule", value: cfg.Rules[iss.Key].describe(), present: true}},
 			advice: iss.Msg + ".",
 		})
@@ -428,7 +439,7 @@ func composeTabData(o tuiOptions) tabData {
 	d := tabData{problems: len(worst), empty: "No service declares environment variables"}
 	counts := map[string]int{}
 	varRow := func(v, indent, how string, extra []field) row {
-		r := row{key: indent + v, fields: extra}
+		r := row{key: indent + v, fields: extra, editFile: o.Env}
 		envF := field{label: o.Env, sensitive: true}
 		if local != nil {
 			envF = envField(local, v)
@@ -446,6 +457,7 @@ func composeTabData(o tuiOptions) tabData {
 			r.advice = "Give " + v + " a value in " + o.Env + ", or add a default: ${" + v + ":-value}."
 		case "UNDOCUMENTED":
 			r.kind, r.label, r.hint = kindExtra, "UNDOC", how+", not in "+o.Example
+			r.editFile = o.Example
 			r.advice = "Add " + v + "=… to " + o.Example + " so the next person knows the compose file needs it."
 		default:
 			r.kind, r.label, r.hint = kindOK, "OK", how+", from "+o.Env

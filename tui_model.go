@@ -41,6 +41,7 @@ type tuiModel struct {
 	height     int
 	filter     string
 	filtering  bool
+	edit       *editState // inline edit in progress (e)
 	hideOK     bool
 	reveal     bool
 	help       bool
@@ -432,6 +433,13 @@ func (m *tuiModel) update(msg tea.Msg) tea.Cmd {
 		m.clamp()
 	case tea.MouseClickMsg:
 		m.click(msg.X, msg.Y)
+	case tea.PasteMsg:
+		if m.edit != nil {
+			m.edit.insert(msg.Content)
+			m.edit.err = ""
+		} else if m.filtering {
+			m.filter += msg.Content
+		}
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	}
@@ -465,6 +473,9 @@ func (m *tuiModel) handleKey(k tea.KeyPressMsg) tea.Cmd {
 	key := k.String()
 	if key == "ctrl+c" {
 		return tea.Quit
+	}
+	if m.edit != nil {
+		return m.handleEditKey(k)
 	}
 	if m.help {
 		if key == "q" {
@@ -519,6 +530,8 @@ func (m *tuiModel) handleKey(k tea.KeyPressMsg) tea.Cmd {
 		m.cursor[m.tab] = len(m.visibleRows()) - 1
 	case "/":
 		m.filtering = true
+	case "e", "enter":
+		m.startEdit()
 	case "esc":
 		m.filter = ""
 	case "o":

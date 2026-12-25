@@ -488,6 +488,9 @@ func (m tuiModel) box(title string, lines []string, w, h int) []string {
 }
 
 func (m tuiModel) renderFooter() string {
+	if m.edit != nil {
+		return m.renderEditFooter()
+	}
 	th := m.th
 	k := func(key, desc string) string {
 		return th.fg(th.accent).Bold(true).Render(key) + " " + th.fg(th.dim).Render(desc)
@@ -497,7 +500,7 @@ func (m tuiModel) renderFooter() string {
 		return " " + th.fg(th.accent).Bold(true).Render("/ ") + th.fg(th.text).Render(m.filter) +
 			th.fg(th.accent).Render("▏") + th.fg(th.dim).Render(fmt.Sprintf("   %d match(es) · enter keep · esc clear", n))
 	}
-	hints := []string{k("←→", "tabs"), k("↑↓", "move"), k("/", "filter"), k("v", "reveal"), k("c", "copy"), k("o", "hide ok"), k("r", "reload"), k("?", "help"), k("q", "quit")}
+	hints := []string{k("←→", "tabs"), k("↑↓", "move"), k("/", "filter"), k("e", "edit"), k("v", "reveal"), k("c", "copy"), k("o", "hide ok"), k("r", "reload"), k("?", "help"), k("q", "quit")}
 	d := m.snap[m.tab]
 	switch {
 	case m.loading:
@@ -547,6 +550,7 @@ func (m tuiModel) renderHelp() string {
 		k("pgup pgdn g G", "page, top, bottom"),
 		k("/", "filter rows; esc clears"),
 		k("o", "hide / show OK rows"),
+		k("e  enter", "edit the value (local files; enter saves)"),
 		k("v", "reveal / hide values"),
 		k("c", "copy variable name (OSC 52)"),
 		k("r", "reload now (re-fetches remote)"),

@@ -5,6 +5,11 @@ before 1.0, minor versions may change output formats, and those changes are call
 
 ## [Unreleased]
 
+### Added
+- **Edit values in the TUI:** press `e` (or `enter`) on a row to set that variable in the local env file.
+  Missing variables are appended; existing lines keep comments, `export`, order and line endings; values are
+  checked against `.envman.yaml` before saving; secrets are masked while typing. Remote env files stay read-only.
+
 ### Changed
 - `envman` with no command opens the interactive dashboard when run in a terminal. Piped or in scripts it
   still prints the help text (exit code 0). `ENVMAN_NO_TUI=1` keeps the old behaviour in a terminal.

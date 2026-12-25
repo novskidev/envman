@@ -63,7 +63,7 @@ Most failed deploys caused by env vars look like this:
 | 🐳 | **docker-compose aware:** every `${VAR}` and passthrough variable is set and documented | `envman compose --check` |
 | 🧾 | **Reports:** JSON for tooling, Markdown for PR comments and chat | `envman check --json` / `--markdown` |
 | 🚦 | **CI/CD gate:** a meaningful exit code, minimal output, GitHub Actions annotations | `envman check --ci` |
-| 🖥️ | **Interactive dashboard:** every check in tabs, live reload, fix hints | `envman` (or `envman tui`) |
+| 🖥️ | **Interactive dashboard:** every check in tabs, edit values in place, live reload | `envman` (or `envman tui`) |
 
 Plus:
 - A single static binary with no runtime dependencies.
@@ -424,6 +424,17 @@ envman tui --remote deploy@vps:/srv/app/.env  # the Check tab compares against y
 All five checks are in one screen: **Check**, **Compare**, **Scan**, **Validate** and **Compose**.
 Each tab's badge shows its problem count (`✓` when clean, `–` when there's nothing to check).
 
+**Fix values without leaving it**
+- Press `e` (or `enter`) on a row to edit that variable right there. The editor opens in the footer with the
+  current value; `enter` saves, `esc` cancels. Nothing is written before `enter`.
+- Missing variables are added at the end of the file. Existing lines keep their comments, `export` and
+  position, CRLF files stay CRLF, and the file is replaced atomically with its permissions kept.
+- Values are checked against `.envman.yaml` and `# required` first, so `PORT=abc` is refused with the reason.
+- Secret-sounding variables are masked while you type (`ctrl+r` shows them).
+- Which file is edited: **Check**, **Validate** and **Compose** write to `.env` (`--env`); **Scan** and
+  undocumented compose variables write to `.env.example`. With `--remote` the Check tab is read-only (envman
+  never writes to servers), and **Compare** shows several files, so fix those from the Check tab.
+
 **Works while you fix things**
 - **Details panel:** the selected variable's value in every file, plus a concrete next step
   ("Add STRIPE_KEY=… to .env"). On wide terminals it sits on the right; on narrow ones it moves to the bottom.
@@ -452,6 +463,7 @@ Each tab's badge shows its problem count (`✓` when clean, `–` when there's n
 |---|---|
 | `←` `→` · `tab` · `1`–`5` · click | switch tab |
 | `↑` `↓` · `j` `k` · `pgup` `pgdn` · `g` `G` · wheel | move |
+| `e` · `enter` | edit the selected variable (local files only; `enter` saves, `esc` cancels) |
 | `/` | filter rows (`esc` clears) |
 | `o` | hide / show OK rows |
 | `v` | reveal / hide secret values |
