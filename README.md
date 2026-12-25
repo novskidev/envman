@@ -18,6 +18,10 @@ against `.env.example`, against each other, against `docker-compose.yml`, and ag
 server over SSH. It flags what's **missing**, **empty**, **extra**, **malformed**, or a **real secret
 committed by accident**. Use it from the terminal, in an interactive dashboard, or as a CI gate before every deploy.
 
+```sh
+envman    # in your project folder: opens the dashboard with every check at once
+```
+
 It's built for developers and small teams who self-host on a VPS and don't run Vault or Doppler.
 
 ## Contents
@@ -32,6 +36,7 @@ It's built for developers and small teams who self-host on a VPS and don't run V
 - [Configuration (`.envman.yaml`)](#configuration-envmanyaml)
 - [How `.env` files are read](#how-env-files-are-read)
 - [Exit codes](#exit-codes)
+- [Environment variables](#environment-variables)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Development](#development) · [Contributing](#contributing) · [License](#license)
@@ -58,7 +63,7 @@ Most failed deploys caused by env vars look like this:
 | 🐳 | **docker-compose aware:** every `${VAR}` and passthrough variable is set and documented | `envman compose --check` |
 | 🧾 | **Reports:** JSON for tooling, Markdown for PR comments and chat | `envman check --json` / `--markdown` |
 | 🚦 | **CI/CD gate:** a meaningful exit code, minimal output, GitHub Actions annotations | `envman check --ci` |
-| 🖥️ | **Interactive dashboard:** every check in tabs, live reload, fix hints | `envman tui` |
+| 🖥️ | **Interactive dashboard:** every check in tabs, live reload, fix hints | `envman` (or `envman tui`) |
 
 Plus:
 - A single static binary with no runtime dependencies.
@@ -158,6 +163,17 @@ envman check --remote deploy@your-vps:/srv/app/.env --ci
 ```
 
 ## Commands
+
+| Command | What it does |
+|---|---|
+| `envman` | open the interactive dashboard (in a terminal; prints help when piped) |
+| `envman tui` | the dashboard, with options (`--remote`, `--no-motion`, files for Compare) |
+| `envman check` | `.env.example` vs `.env`, or vs a server with `--remote` |
+| `envman compare` | matrix across several env files or servers |
+| `envman scan` | real secrets in example files, `.env` files committed to git |
+| `envman validate` | types, patterns and required variables |
+| `envman compose` | env vars in `docker-compose.yml`; `--check` verifies them |
+| `envman version` · `envman help` | version · help text |
 
 The examples below are real output from a sample project.
 
@@ -393,7 +409,10 @@ $ envman check --json
 ## Interactive dashboard (TUI)
 
 Run `envman` with no command in a terminal and the dashboard opens. When it isn't a terminal (piped, scripts,
-CI), plain `envman` prints the help text instead; `ENVMAN_NO_TUI=1` does the same in a terminal.
+CI), plain `envman` prints the help text instead, so existing scripts keep working; `ENVMAN_NO_TUI=1` does the
+same in a terminal.
+
+> Opening the dashboard from plain `envman` is newer than v0.6.0. On v0.6.0, run `envman tui`.
 
 ```sh
 envman                                        # same as envman tui
@@ -547,6 +566,25 @@ Rules in `.envman.yaml` take precedence over `# required` comments for the same 
 | `2` | usage error or a local file problem |
 | `3` | remote (SSH) error |
 
+## Environment variables
+
+| Variable | Effect |
+|---|---|
+| `ENVMAN_NO_TUI=1` | plain `envman` prints help instead of opening the dashboard |
+| `ENVMAN_NO_MOTION=1` | dashboard without animations (same as `--no-motion`; `TERM=dumb` too) |
+| `NO_COLOR` | no colors in the dashboard |
+| `ENVMAN_NO_ANNOTATIONS=1` | no `::error` / `::warning` lines inside GitHub Actions |
+| `SSH_AUTH_SOCK` | ssh-agent used for `--remote` |
+
+`install.sh` reads these:
+
+| Variable | Effect |
+|---|---|
+| `ENVMAN_INSTALL_DIR` | install directory (default `/usr/local/bin`, else `~/.local/bin`) |
+| `ENVMAN_REPO` | GitHub repository to download from (default `novskidev/envman`) |
+| `ENVMAN_BASE_URL` | download from a mirror instead of GitHub Releases |
+| `ENVMAN_INSECURE_SKIP_VERIFY=1` | install even if `checksums.txt` is missing (not recommended) |
+
 ## Security
 
 - **Read-only on servers:** `--remote` only runs `cat <path>` (shell-quoted). envman never writes, syncs or deletes remote files.
@@ -592,6 +630,15 @@ the server, then remove the old entry with the `ssh-keygen -R` command from the 
 envman didn't find a usable key. If your key has a passphrase, load it into the agent with `ssh-add ~/.ssh/id_ed25519`
 (the error names the locked keys). Also make sure that `ssh user@host cat /path/.env` works with the same user,
 and that `IdentityFile` in `~/.ssh/config` points at the right key.
+
+</details>
+
+<details>
+<summary>Plain <code>envman</code> prints help instead of opening the dashboard</summary>
+
+The dashboard only opens when both input and output are a terminal, so `envman | less`, scripts and CI get the
+help text. Also check that `ENVMAN_NO_TUI` isn't set, and that you're on a version newer than v0.6.0
+(`envman version`); on v0.6.0, run `envman tui`.
 
 </details>
 
@@ -652,7 +699,8 @@ go build -o envman .
 1. Fork the repo and create a branch.
 2. Keep it boring and stdlib-first. Add a dependency only when it clearly earns its place.
 3. Every behavior change ships with a test.
-4. Open a PR against `main`. CI (gofmt, build, vet, race tests, staticcheck, govulncheck) must pass.
+4. Open a PR against `main`. CI must pass: gofmt, build, vet, race tests, staticcheck and govulncheck on Linux,
+   plus the tests and an `install.sh` run on Windows and macOS.
 
 Bug reports and feature ideas are welcome in [Issues](https://github.com/novskidev/envman/issues).
 
