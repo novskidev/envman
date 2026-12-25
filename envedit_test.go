@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -27,6 +28,8 @@ func read(t *testing.T, p string) string {
 	return string(b)
 }
 
+// File modes are only checked on Unix: Windows has no permission bits.
+
 func TestSetEnvValueKeepsLayout(t *testing.T) {
 	p := writeTemp(t, "# database\nDATABASE_URL=x\n\n  export PORT=abc   # required\nDUP=1\nDUP=2\nLAST=1", 0o640)
 	for k, v := range map[string]string{"PORT": "8080", "DUP": "3", "NEW": "n", "DATABASE_URL": "postgres://db/app"} {
@@ -38,7 +41,7 @@ func TestSetEnvValueKeepsLayout(t *testing.T) {
 	if got := read(t, p); got != want {
 		t.Errorf("got:\n%q\nwant:\n%q", got, want)
 	}
-	if st, _ := os.Stat(p); st.Mode().Perm() != 0o640 {
+	if st, _ := os.Stat(p); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Errorf("mode changed to %v", st.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(filepath.Dir(p))
@@ -80,7 +83,7 @@ func TestSetEnvValueCRLFAndNewFile(t *testing.T) {
 	if err := setEnvValue(n, "X", "1"); err != nil || read(t, n) != "X=1\n" {
 		t.Errorf("new file: %v %q", err, read(t, n))
 	}
-	if st, _ := os.Stat(n); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(n); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("new env file should be 0600, got %v", st.Mode().Perm())
 	}
 }
