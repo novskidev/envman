@@ -3,7 +3,7 @@
 All notable changes to envman. Versions follow [semantic versioning](https://semver.org);
 before 1.0, minor versions may change output formats, and those changes are called out below.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-25
 
 ### Added
 - **Edit values in the TUI:** press `e` (or `enter`) on a row to set that variable in the local env file.
@@ -102,6 +102,7 @@ Patch releases 0.2.1–0.2.3 fixed `# required` parsing and a `MAX_TOKENS` false
 ### Added
 - `envman check` (missing / empty / extra), `envman compare`, `--remote` over SSH, `--ci` exit codes.
 
+[0.7.0]: https://github.com/novskidev/envman/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/novskidev/envman/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/novskidev/envman/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/novskidev/envman/compare/v0.4.0...v0.4.1

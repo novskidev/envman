@@ -3,7 +3,7 @@
 **Versi:** 0.1 (Draft) — implementasi: v0.2.0
 **Pemilik Produk:** Novian
 **Tanggal:** 28 Agustus 2026
-**Status:** Fase 1 (MVP) & Fase 2 selesai, Fase 3 sebagian (docker-compose inspect + report JSON/Markdown). Rilis terakhir: v0.6.0 (binary Linux/macOS/Windows amd64/arm64 dengan checksum, Homebrew tap), termasuk TUI interaktif (`envman tui`), dukungan `~/.ssh/config` dan `compose --check`. Belum: `envman push`/`pull` dan notifikasi Telegram.
+**Status:** Fase 1 (MVP) & Fase 2 selesai, Fase 3 sebagian (docker-compose inspect + report JSON/Markdown). Rilis terakhir: v0.7.0 (binary Linux/macOS/Windows amd64/arm64 dengan checksum, Homebrew tap), termasuk TUI interaktif (`envman`, bisa mengedit nilai langsung), dukungan `~/.ssh/config` dan `compose --check`. Belum: `envman push`/`pull` dan notifikasi Telegram.
 
 ---
 

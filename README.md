@@ -89,7 +89,7 @@ or to `~/.local/bin` if that directory isn't writable.
 
 ```sh
 # a specific version
-curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh -s -- 0.6.0
+curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | sh -s -- 0.7.0
 
 # a custom directory (created if needed)
 curl -fsSL https://raw.githubusercontent.com/novskidev/envman/main/install.sh | ENVMAN_INSTALL_DIR="$HOME/bin" sh
@@ -144,7 +144,7 @@ go build -o envman .
 Check that it works:
 
 ```sh
-envman version   # envman 0.6.0
+envman version   # envman 0.7.0
 ```
 
 ## Quick start
@@ -412,7 +412,7 @@ Run `envman` with no command in a terminal and the dashboard opens. When it isn'
 CI), plain `envman` prints the help text instead, so existing scripts keep working; `ENVMAN_NO_TUI=1` does the
 same in a terminal.
 
-> Opening the dashboard from plain `envman` is newer than v0.6.0. On v0.6.0, run `envman tui`.
+> Opening the dashboard from plain `envman` needs v0.7.0 or newer. On older versions, run `envman tui`.
 
 ```sh
 envman                                        # same as envman tui
@@ -649,8 +649,8 @@ and that `IdentityFile` in `~/.ssh/config` points at the right key.
 <summary>Plain <code>envman</code> prints help instead of opening the dashboard</summary>
 
 The dashboard only opens when both input and output are a terminal, so `envman | less`, scripts and CI get the
-help text. Also check that `ENVMAN_NO_TUI` isn't set, and that you're on a version newer than v0.6.0
-(`envman version`); on v0.6.0, run `envman tui`.
+help text. Also check that `ENVMAN_NO_TUI` isn't set, and that you're on v0.7.0 or newer
+(`envman version`); on older versions, run `envman tui`.
 
 </details>
 
